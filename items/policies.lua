@@ -74,7 +74,9 @@ return {
 		}),
 
 		-- 分封制：小丑上限 +1；小丑售价减半——封了藩镇，卖地不值钱（设计案 §八）
-		-- 售价在 hooks 的 set_cost 包装
+		-- 售价减半本体在 hooks 的 set_cost 包装里，但 set_cost 只在卡牌入区时调用一次，
+		-- 买券时已经在场的小丑不会自己重算 → 必须在 apply_to_run 里主动刷一遍，
+		-- 否则「售价减半」对旧卡完全不生效（2026-11-28 实测确认）。
 		SMODS.Voucher({
 			key = "fengjian",
 			cost = 8,
@@ -82,6 +84,11 @@ return {
 			pos = { x = 6, y = 0 },
 			apply_to_run = function(self)
 				HIST.change_joker_limit(1)
+				if G.jokers and G.jokers.cards then
+					for _, c in ipairs(G.jokers.cards) do
+						c:set_cost()
+					end
+				end
 			end,
 		}),
 

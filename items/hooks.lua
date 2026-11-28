@@ -386,29 +386,6 @@ function HIST.swallow_all(emperor)
 	end
 end
 
--- 政变：把壳从一个皇帝手里夺给另一个（叶卡捷琳娜，设计案 §六.4）
--- 槽位补偿跟壳走不动账（壳本来就是免占位状态），只改归属与双方清单
-function HIST.steal_shell(new_emperor, shell)
-	local old = shell.hist_emperor
-	if not (old and old ~= new_emperor) then
-		return false
-	end
-	if old.ability.extra and old.ability.extra.absorbed then
-		for i, k in ipairs(old.ability.extra.absorbed) do
-			if k == shell.config.center.key then
-				table.remove(old.ability.extra.absorbed, i)
-				break
-			end
-		end
-	end
-	local e = new_emperor.ability.extra
-	e.absorbed = e.absorbed or {}
-	e.absorbed[#e.absorbed + 1] = shell.config.center.key
-	shell.hist_emperor = new_emperor
-	shell:juice_up(0.3, 0.5)
-	return true
-end
-
 -- 是否真的在盲注里打牌（SELECTING_HAND / HAND_PLAYED / DRAW_TO_HAND）。
 -- 别用 G.GAME.blind 判：击败 Boss 后它仍指向那个盲注，直到下一个盲注开始。
 function HIST.in_blind_state()
@@ -418,7 +395,8 @@ function HIST.in_blind_state()
 		or st == G.STATES.DRAW_TO_HAND
 end
 
--- 某人名下是否还有壳（叶卡捷琳娜抢来的壳不属于 emperor_keys，不能靠 is_emperor 判定）
+-- 某人名下是否还有壳（旧存档兜底：曾用「抢壳」的存档里，壳可能挂在非 emperor_keys 的卡上，
+-- 出售/销毁时必须能识别出来归还槽位，不能只靠 is_emperor 判定）
 function HIST.has_shells(owner)
 	if not G.jokers then
 		return false
@@ -507,6 +485,13 @@ function Card:calculate_joker(context, ...)
 		return nil
 	end
 	local ret = card_calculate_joker_ref(self, context, ...)
+	if context.joker_main then
+		-- 莱布尼茨：被绑定的卡永久把 +倍率 当 ×倍率 结算。
+		-- 先于牛顿跑，两张卡能连锁：+4 → X2 → 再取幂。
+		HIST.leibniz_rewrite(self, ret)
+		-- 牛顿：本回合被升格的小丑，在这里改写它的计分级别（+ → ×，× → 幂）
+		HIST.newton_rewrite(self, ret)
+	end
 	-- 时局·军国主义：所有 X 倍率效果 ×1.25。
 	-- 跳过蓝图/幻灵：它们自己不算 X 倍率，复制目标时目标卡的包装已经乘过一次。
 	if ret and type(ret) == "table" and context.joker_main
@@ -726,6 +711,215 @@ G.FUNCS.hist_zhaogao_hearts = function() HIST.zhaogao_choose("Hearts") end
 G.FUNCS.hist_zhaogao_clubs = function() HIST.zhaogao_choose("Clubs") end
 G.FUNCS.hist_zhaogao_diamonds = function() HIST.zhaogao_choose("Diamonds") end
 
+-- ============ 牛顿·站在巨人肩上：计分等级升格 ============
+-- 点牛顿进入模式 → 点一张小丑 → 本回合该卡计分等级 +1：
+--   +N 倍率 → ×N 倍率
+--   已有 ×N  → 对当前倍率做 N 次方（幂）
+-- 频率与赵高同口径：每场盲注一次，记在 ability.extra.used_round（随存档）
+HIST.newton_used = function(card)
+	return card and card.ability and card.ability.extra
+		and card.ability.extra.used_round == HIST.zhaogao_round_key()
+end
+
+HIST.newton_promote = function(joker, target)
+	HIST.newton_mode = nil
+	if not (joker and target and joker ~= target) then
+		return
+	end
+	if joker.area ~= G.jokers or target.area ~= G.jokers then
+		return
+	end
+	if HIST.newton_used(joker) then
+		return
+	end
+	joker.ability.extra.used_round = HIST.zhaogao_round_key()
+	HIST.newton_grade = { card = target, key = HIST.zhaogao_round_key() }
+	card_eval_status_text(target, "extra", nil, nil, nil, {
+		message = localize("hist_newton_msg"),
+		colour = G.C.XMULT,
+	})
+end
+
+-- 改写一张卡本回合的计分返回表。必须在 Card:calculate_joker 的 ret 出来之后、返回之前调用。
+HIST.newton_rewrite = function(card, ret)
+	if not (type(ret) == "table" and HIST.newton_grade
+		and HIST.newton_grade.card == card
+		and HIST.newton_grade.key == HIST.zhaogao_round_key())
+	then
+		return
+	end
+	-- 已是乘算 → 幂：把倍率字段压成 1，改用 func 在结算时对全局 mult 取幂
+	local xk
+	for _, k in ipairs({ "x_mult", "xmult", "Xmult" }) do
+		if type(ret[k]) == "number" and ret[k] ~= 1 then
+			xk = k
+			break
+		end
+	end
+	if xk then
+		local x = ret[xk]
+		local cur = HIST.num(mult)
+		-- 原生通道完成幂：Xmult 在 SMODS 里是 mult = mult * amount，
+		-- 所以把 amount 设成 cur^(x-1)，结算后正好得到 mult^x。
+		-- 指数封顶 4、结果封顶 1e15：防止 X15 → mult^15 直接冲爆到 inf。
+		if x > 1 and cur > 1 then
+			local nv = cur ^ math.min(x, 4)
+			if nv > 1e15 then
+				nv = 1e15
+			end
+			ret[xk] = nv / cur
+			ret.message = localize("hist_newton_pow")
+			ret.colour = G.C.XMULT
+		else
+			ret[xk] = 1
+		end
+		return
+	end
+	-- 加算 → 乘算
+	for _, k in ipairs({ "mult", "h_mult", "mult_mod" }) do
+		if type(ret[k]) == "number" and ret[k] ~= 0 then
+			ret.Xmult = ret[k]
+			ret[k] = nil
+			return
+		end
+	end
+end
+
+-- ============ 朱元璋·诛功臣：杀掉自己的小丑，永久化成倍率 ============
+-- 点他进入诛杀模式 → 再点一张小丑 → 那张卡被永久摧毁，朱元璋永久 +per X 倍率。
+-- 摧毁不是出售：不给钱、不触发范蠡、不给回收价——代价就是那张卡本身。
+-- 与「人身保护」（大宪章）正面冲突：带 habeas 的卡杀不掉，这是该角标第一次真正保命。
+HIST.can_manage_jokers = function()
+	local st = G.STATE
+	return st == G.STATES.BLIND_SELECT
+		or st == G.STATES.SELECTING_HAND
+		or st == G.STATES.SHOP
+end
+
+-- 带 #1# 占位的短提示：原版 localize{type='variable'} 只认 misc.v_dictionary，
+-- 我们的短句都在 misc.dictionary 里，走那条路只会拿到 "ERROR"。这里自己补一次占位替换。
+HIST.loc_fmt = function(key, ...)
+	local s = localize(key)
+	local args = { ... }
+	if type(s) ~= "string" then
+		return ""
+	end
+	return (s:gsub("#(%d)#", function(i)
+		local v = args[tonumber(i)]
+		return v ~= nil and tostring(v) or ""
+	end))
+end
+
+HIST.zhuyuanzhang_kill = function(joker, target)
+	HIST.kill_mode = nil
+	if not (joker and target and joker ~= target) then
+		return
+	end
+	if joker.area ~= G.jokers or target.area ~= G.jokers then
+		return
+	end
+	-- 人身保护：大宪章发的角标就是用来挡这一刀的
+	if target.ability and target.ability.hist_habeas then
+		card_eval_status_text(target, "extra", nil, nil, nil, {
+			message = localize("hist_zhuyuanzhang_protected"),
+			colour = G.C.RED,
+		})
+		return
+	end
+	if target.ability and target.ability.eternal then
+		card_eval_status_text(target, "extra", nil, nil, nil, {
+			message = localize("hist_zhuyuanzhang_eternal"),
+			colour = G.C.RED,
+		})
+		return
+	end
+	-- 皇帝被杀：先放壳，否则壳挂在已死的卡上会被吞并门永久静默
+	if HIST.is_emperor(target) or HIST.has_shells(target) then
+		HIST.unswallow_all(target)
+	end
+	-- 被杀的若本身是壳：从旧主的清单里划掉，免得旧主的能力面板一直记着一个死人
+	if target.ability and target.ability.hist_absorbed and target.hist_emperor then
+		local owner = target.hist_emperor
+		local list = owner.ability and owner.ability.extra and owner.ability.extra.absorbed
+		if list then
+			for i, k in ipairs(list) do
+				if k == target.config.center.key then
+					table.remove(list, i)
+					break
+				end
+			end
+		end
+	end
+	if HIST.leibniz_mode == target then
+		HIST.leibniz_mode = nil
+	end
+	joker.ability.extra.x = (joker.ability.extra.x or 0) + joker.ability.extra.per
+	card_eval_status_text(joker, "extra", nil, nil, nil, {
+		message = HIST.loc_fmt("hist_zhuyuanzhang_gain", joker.ability.extra.per),
+		colour = G.C.XMULT,
+	})
+	SMODS.destroy_cards({ target }, { pinch_anim = true })
+end
+
+-- ============ 莱布尼茨·乘法机：把一张小丑永久升格成乘算 ============
+-- 点他 → 点一张小丑 → 绑定（可改绑，旧的自动解绑）。
+-- 被绑定的卡每次计分都把 +N 倍率 按 X(1 + N/per) 结算——永久、每手都算，不是牛顿那种单次。
+-- 为什么除以 per 而不是直接 X N：直接 +4 → X4 会让任何 +4 小丑一步变传奇；
+-- 1 + N/per 让升级随原值线性增长，强但有上限（+4 → X2、+8 → X3、+32 → X9）。
+HIST.leibniz_bind = function(joker, target)
+	HIST.leibniz_mode = nil
+	if not (joker and target and joker ~= target) then
+		return
+	end
+	if joker.area ~= G.jokers or target.area ~= G.jokers then
+		return
+	end
+	-- 改绑：先摘掉旧的（同一时刻只能有一张被绑定）
+	for _, c in ipairs(G.jokers.cards) do
+		if c.ability then
+			c.ability.hist_leibniz = nil
+		end
+	end
+	target.ability.hist_leibniz = joker.ability.extra.per
+	card_eval_status_text(target, "extra", nil, nil, nil, {
+		message = localize("hist_leibniz_bind"),
+		colour = G.C.XMULT,
+	})
+end
+
+HIST.leibniz_present = function()
+	if not G.jokers then
+		return false
+	end
+	for _, c in ipairs(G.jokers.cards) do
+		if c.config and c.config.center and c.config.center.key == "j_hist_leibniz" then
+			return true
+		end
+	end
+	return false
+end
+
+HIST.leibniz_rewrite = function(card, ret)
+	local per = card.ability and card.ability.hist_leibniz
+	if not (type(ret) == "table" and type(per) == "number" and per > 0) then
+		return
+	end
+	-- 绑定靠「莱布尼茨还在场」维持：卡一卖一杀，加成立刻失效，不能靠卖卡白嫖
+	if not HIST.leibniz_present() then
+		return
+	end
+	for _, k in ipairs({ "mult", "mult_mod" }) do
+		local v = ret[k]
+		if type(v) == "number" and v > 0 then
+			local x = 1 + v / per
+			-- 该卡本来就有乘算的：叠乘，别覆盖
+			ret.Xmult = (ret.Xmult or 1) * x
+			ret[k] = nil
+			return
+		end
+	end
+end
+
 -- ★ 点击交互：点皇帝进入吞并模式 → 再点任意小丑完成吞并；再点皇帝取消。
 --   （Cryptid items/pointer.lua Card:click 包装同款先例）
 local card_click_ref = Card.click
@@ -797,31 +991,91 @@ function Card:click()
 	if HIST.zhaogao_mode and self ~= HIST.zhaogao_mode then
 		HIST.zhaogao_mode = nil
 	end
-	-- 叶卡捷琳娜：政变——点击她进入抢壳模式，再点击别人的壳夺走（设计案 §六.4）
-	if self.config and self.config.center
-		and self.config.center.key == "j_hist_catherine"
-		and self.area == G.jokers
+	-- 牛顿：点他进入升格模式，再点一张小丑（每场盲注一次）
+	if self.area == G.jokers and self.config and self.config.center
+		and self.config.center.key == "j_hist_newton"
 	then
-		if HIST.steal_mode == self then
-			HIST.steal_mode = nil
-		else
-			HIST.steal_mode = self
+		if HIST.newton_mode == self then
+			HIST.newton_mode = nil
+		elseif HIST.newton_used(self) then
 			card_eval_status_text(self, "extra", nil, nil, nil, {
-				message = localize("hist_steal_prompt"),
+				message = localize("hist_newton_used"),
+				colour = G.C.RED,
+			})
+		elseif G.STATE ~= G.STATES.SELECTING_HAND then
+			card_eval_status_text(self, "extra", nil, nil, nil, {
+				message = localize("hist_newton_nowhere"),
+				colour = G.C.RED,
+			})
+		else
+			HIST.newton_mode = self
+			card_eval_status_text(self, "extra", nil, nil, nil, {
+				message = localize("hist_newton_prompt"),
 				colour = G.C.GOLD,
 			})
 		end
 		return
 	end
-	if HIST.steal_mode and self.area == G.jokers
-		and self.ability and self.ability.hist_absorbed
-		and self.hist_emperor and self.hist_emperor ~= HIST.steal_mode
+	-- 升格模式下落子：点中的小丑即为目标
+	if HIST.newton_mode and self.area == G.jokers and self ~= HIST.newton_mode then
+		HIST.newton_promote(HIST.newton_mode, self)
+		return
+	end
+	if HIST.newton_mode and self ~= HIST.newton_mode then
+		HIST.newton_mode = nil
+	end
+	-- 朱元璋：点他进入诛杀模式，再点一张小丑
+	if self.area == G.jokers and self.config and self.config.center
+		and self.config.center.key == "j_hist_zhuyuanzhang"
 	then
-		if HIST.steal_shell(HIST.steal_mode, self) then
-			HIST.steal_mode = nil
+		if HIST.kill_mode == self then
+			HIST.kill_mode = nil
+		elseif not HIST.can_manage_jokers() then
+			card_eval_status_text(self, "extra", nil, nil, nil, {
+				message = localize("hist_zhuyuanzhang_nowhere"),
+				colour = G.C.RED,
+			})
+		else
+			HIST.kill_mode = self
+			card_eval_status_text(self, "extra", nil, nil, nil, {
+				message = localize("hist_zhuyuanzhang_prompt"),
+				colour = G.C.RED,
+			})
 		end
 		return
 	end
+	-- 诛杀模式下落子：点中的小丑即为刀下鬼
+	if HIST.kill_mode and self.area == G.jokers and self ~= HIST.kill_mode then
+		HIST.zhuyuanzhang_kill(HIST.kill_mode, self)
+		return
+	end
+	if HIST.kill_mode and self ~= HIST.kill_mode then
+		HIST.kill_mode = nil
+	end
+	-- 莱布尼茨：点他进入绑定模式，再点一张小丑（可改绑）
+	if self.area == G.jokers and self.config and self.config.center
+		and self.config.center.key == "j_hist_leibniz"
+	then
+		if HIST.leibniz_mode == self then
+			HIST.leibniz_mode = nil
+		else
+			HIST.leibniz_mode = self
+			card_eval_status_text(self, "extra", nil, nil, nil, {
+				message = localize("hist_leibniz_prompt"),
+				colour = G.C.GOLD,
+			})
+		end
+		return
+	end
+	-- 绑定模式下落子：点中的小丑即被绑定
+	if HIST.leibniz_mode and self.area == G.jokers and self ~= HIST.leibniz_mode then
+		HIST.leibniz_bind(HIST.leibniz_mode, self)
+		return
+	end
+	if HIST.leibniz_mode and self ~= HIST.leibniz_mode then
+		HIST.leibniz_mode = nil
+	end
+	-- （叶卡捷琳娜的抢壳点击入口已于 2026-11-28 删除：改为打 Boss 扩张槽位）
 	if HIST.eat_mode and self.area == G.jokers and self ~= HIST.eat_mode
 		and HIST.eat_mode.config and HIST.eat_mode.config.center
 		and HIST.coronation_swallow[HIST.eat_mode.config.center.key]
@@ -1027,12 +1281,16 @@ function HIST.debug_limit()
 		tostring(G.GAME.used_vouchers and G.GAME.used_vouchers["v_hist_junxian"]))
 end
 
--- ★ 大宪章"人身保护"：走 SMODS 原生 prevent_debuff 通道
---   （Card:set_debuff 遍历 mod_list，返回 'prevent_debuff' 即拒绝禁用，含正确的 add_to_deck(true) 记账）
-HIST.set_debuff = function(card)
-	if card.ability and card.ability.hist_habeas then
-		return "prevent_debuff"
+-- ★ 大宪章"人身保护"：拒绝一切 debuff（含易腐到期）
+--   2026-11-28 修：此前只写了一个 HIST.set_debuff 函数，既没有 hook 也没有调用点，
+--   1.0.1o 的 Card:set_debuff 根本不遍历 mod_list，所以「不会被禁用」一直是空话。
+--   直接包原函数：有 habeas 标记时短路，不动 debuff 状态、也不做 remove_from_deck 记账。
+local set_debuff_ref = Card.set_debuff
+function Card:set_debuff(should_debuff)
+	if should_debuff and self.ability and self.ability.hist_habeas then
+		return
 	end
+	return set_debuff_ref(self, should_debuff)
 end
 
 -- ★ 路易十六：赤字通胀——皇帝在场时商店内卡牌价格 +1（设计案 §五.2）
@@ -1189,6 +1447,12 @@ function new_round()
 	G.GAME.hist_hand_counts = nil -- 科举制：本回合牌型计数
 	G.GAME.hist_printed = nil -- 古腾堡：本回合是否已印回一张
 	HIST.suspect_card = nil
+	-- 牛顿的升格是本回合态，进新盲注即清
+	HIST.newton_mode = nil
+	HIST.newton_grade = nil
+	-- 点击模式都是会话态，进新盲注一律复位，免得下场一点就误触发
+	HIST.kill_mode = nil
+	HIST.leibniz_mode = nil
 	-- 交子：代价持续一整个 ante，跨过即清账（使用时记的是"下个 ante"）
 	if G.GAME.hist_surcharge_ante and G.GAME.round_resets
 		and G.GAME.round_resets.ante > G.GAME.hist_surcharge_ante
@@ -1202,6 +1466,22 @@ function new_round()
 			if c.ability.hist_habeas then
 				c.ability.hist_habeas = nil
 				c:remove_sticker("hist_habeas")
+			end
+		end
+		-- ★ 发放（2026-11-28 补）：此前只写了回收，从来没有发过——券买了等于白买。
+		--   随机挑一张场上小丑（排除被吞并的壳：壳本来就静默，保护它没有意义）授「人身保护」。
+		if G.GAME.used_vouchers and G.GAME.used_vouchers["v_hist_magna_carta"] then
+			local pool = {}
+			for _, c in ipairs(G.jokers.cards) do
+				if not (c.ability and c.ability.hist_absorbed) then
+					pool[#pool + 1] = c
+				end
+			end
+			if #pool > 0 then
+				local pick = pseudorandom_element(pool, pseudoseed("hist_magna_carta"))
+				pick.ability.hist_habeas = true
+				pick:add_sticker("hist_habeas", true)
+				pick:juice_up(0.3, 0.5)
 			end
 		end
 	end

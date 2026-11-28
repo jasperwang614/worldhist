@@ -365,12 +365,13 @@ return {
 			end,
 		}),
 
-		-- 叶卡捷琳娜二世：皇帝形态（登基获得）→ 政变抢壳（设计案 §六.4）
-		-- 点击她 → 点击秦始皇的壳 → 夺归自己（hooks 的 steal_shell）；
-		-- 每拥有一个壳，回合结束 +$2
+		-- 叶卡捷琳娜二世：瓜分——每打穿一个 Boss 盲注，版图（小丑槽位）就多一块
+		-- 2026-11-28 重做：原「政变抢壳」删除（抢壳与秦始皇的吞并线正面重叠，
+		-- 且会让壳的归属与代发脱钩）。改成纯扩张轴：打 Boss → 永久 +1 槽位 + $4。
+		-- 幂等：按 ante 记账，同一场 Boss 只结算一次，读档不重复发。
 		SMODS.Joker({
 			key = "catherine",
-			config = { extra = { dollars_per = 2 } },
+			config = { extra = { dollars = 4 } },
 			rarity = 3,
 			cost = 8,
 			atlas = "hist_jokers",
@@ -380,19 +381,21 @@ return {
 			perishable_compat = true,
 			order = 13,
 			loc_vars = function(self, info_queue, center)
-				return { vars = { center.ability.extra.dollars_per } }
+				return { vars = { center.ability.extra.dollars } }
 			end,
 			calculate = function(self, card, context)
-				if context.end_of_round and not context.blueprint and not context.retrigger_joker then
-					local n = 0
-					for _, c in ipairs(G.jokers.cards) do
-						if c.ability.hist_absorbed and c.hist_emperor == card then
-							n = n + 1
-						end
-					end
-					if n > 0 then
+				if context.end_of_round and not context.blueprint and not context.retrigger_joker
+					and G.GAME.blind and G.GAME.blind.boss
+					and HIST.num(G.GAME.chips) >= HIST.num(G.GAME.blind.chips)
+				then
+					local ante = (G.GAME.round_resets and G.GAME.round_resets.ante) or 0
+					if G.GAME.hist_catherine_ante ~= ante then
+						G.GAME.hist_catherine_ante = ante
+						HIST.change_joker_limit(1)
 						return {
-							dollars = card.ability.extra.dollars_per * n,
+							dollars = card.ability.extra.dollars,
+							message = localize("hist_catherine_share"),
+							colour = G.C.GOLD,
 							card = card,
 						}
 					end

@@ -6,7 +6,7 @@
 
 ![预览](docs/preview.png)
 
-**v0.4.1**：51 张小丑 + 26 张消耗牌 + 18 张优惠券 + 6 个 Boss 盲注 + 2 个标签 + 20 个开局时局，中英双语文案。**美术 96 / 103 已出图**——小丑、消耗牌、优惠券、贴纸、标签全部接入自定义图集，只剩 6 个 Boss 仍在征集。
+**v0.4.3**：54 张小丑 + 26 张消耗牌 + 18 张优惠券 + 6 个 Boss 盲注 + 2 个标签 + 1 个历史包 + 20 个开局时局，中英双语文案。**美术 100 / 107 已出图**——小丑、消耗牌、优惠券、贴纸、标签全部接入自定义图集，只剩 6 个 Boss 仍在征集。
 
 三条主线——**登基、吞并、革命**——串起从嬴政到路易十六的五组人物。
 
@@ -86,13 +86,14 @@
 
 ## 当前状态与已知事项
 
-- **103 件内容全部已实现，静态检查通过**（语法 12/12、本地化键零缺失、26 个挂点全部命中）。
+- **107 件内容全部已实现，静态检查通过**（语法 12/12、本地化键零缺失、26 个挂点全部命中）。
 - **实测覆盖率低**：仅时局系统跑通过完整链路（开局 3 选 1 → 改朝换代 → ante 3 轮换到黑铁时代）。其余条目待整局实测。
-- **美术 96 / 103**：六张图集全部接入，仅 6 个 Boss 盲注仍是原版帧占位。
-  - `hist_jokers` 10×6（51 张：5 组形态对 + 风云人物 38 张 + 路易十六的头）
+- **美术 100 / 107**：七张图集全部接入，仅 6 个 Boss 盲注仍是原版帧占位。
+  - `hist_jokers` 10×6（54 张：5 组形态对 + 风云人物 41 张 + 路易十六的头）
   - `hist_relics` 10×3（器物 14 张 + 幻灵 3 张 + 星图 9 张）
   - `hist_vouchers` 10×2（政策 18 张）
   - `hist_stickers` 10×2（贴纸中英各一行）、`hist_tags`（2 个标签）
+  - `hist_boosters`（1 张：历史包，竖排 HIST）
   - 图集按 1x / 2x 两套随游戏分辨率切换，帧尺寸 71×95 / 142×190。
 - 部分数值为草案，整局平衡待后续版本。
 
@@ -102,10 +103,10 @@
 
 具体分工是这样的：
 
-- **卡面（103 件中的 96 件）**：用文生图模型出图。画什么、什么朝代气质、主体怎么摆、配色往哪走，是我写提示词定的；出图后由我筛选、裁切对齐图集格线、调色提亮、拼成 1x / 2x 两套。像素是模型产的，「这张卡该画成什么样」不是。
+- **卡面（107 件中的 100 件）**：用文生图模型出图。画什么、什么朝代气质、主体怎么摆、配色往哪走，是我写提示词定的；出图后由我筛选、裁切对齐图集格线、调色提亮、拼成 1x / 2x 两套。像素是模型产的，「这张卡该画成什么样」不是。
 - **代码**：AI 辅助编写，设计和验收在我。登基、吞并、革命三套系统的规则，时局轮换的状态机，花色锁定的计分入口，都是我先定行为再和模型一起实现，然后对着 Balatro 反编译出来的源码逐条核对——比如 `blind.in_blind` 这个字段其实不存在，是查了源码才发现的。
 - **文案与本地化**：中英双语 200 多条。主题、史实内核、卡名由我定，措辞在 AI 草稿上改。
-- **数值与平衡**：103 个对象的数值、彼此克制的关系、每个时局「一得一失」的分寸，是几十局测试里一点点调出来的。
+- **数值与平衡**：107 个对象的数值、彼此克制的关系、每个时局「一得一失」的分寸，是几十局测试里一点点调出来的。
 
 我知道不少玩家不接受 mod 里出现 AI 素材，这个态度是合理的，我没打算说服谁。把这个说明放在这里，只是让你在下载之前就知道自己装的是什么。
 
@@ -127,4 +128,4 @@ Mod 内容与代码版权归作者 jasperwang614。原版游戏版权归 LocalTh
 
 ---
 
-EN: A history-themed Balatro content mod — emperors, relics, institutions and revolutions. v0.4.1: 51 jokers, 26 consumables, 18 vouchers, 6 Boss blinds, 2 tags and 20 opening "omens", art 96/103. Three intertwined systems: **coronation** (five figures each with a base and an emperor form), **annexation** (Qin Shi Huang swallows the board into shells that relay their effects), and **revolution** (guillotine, Brutus, and a head that ends a Boss blind when sold). Full Chinese and English localization. Requires Lovely + Steamodded 1.0+.
+EN: A history-themed Balatro content mod — emperors, relics, institutions and revolutions. v0.4.3: 54 jokers, 26 consumables, 18 vouchers, 1 History Pack, 6 Boss blinds, 2 tags and 20 opening "omens", art 100/107. Three intertwined systems: **coronation** (five figures each with a base and an emperor form), **annexation** (Qin Shi Huang swallows the board into shells that relay their effects), and **revolution** (guillotine, Brutus, and a head that ends a Boss blind when sold). Full Chinese and English localization. Requires Lovely + Steamodded 1.0+.

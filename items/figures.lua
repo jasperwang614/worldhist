@@ -739,6 +739,12 @@ return {
 			eternal_compat = true,
 			perishable_compat = true,
 			order = 24,
+			-- 2026-11-28 补：text 里用了 #1#/#2#，但没有 loc_vars，卡面一直显示 "if cash <$#1#"。
+			-- 顺序与文案一致：#1# = 贫穷线， #2# = 给的钱。
+			loc_vars = function(self, info_queue, center)
+				local e = center.ability.extra
+				return { vars = { e.poor, e.dollars } }
+			end,
 			calculate = function(self, card, context)
 				if context.end_of_round and not context.blueprint and not context.retrigger_joker then
 					if HIST.num(G.GAME.dollars) < card.ability.extra.poor then
@@ -1175,6 +1181,74 @@ return {
 						return { chips = pending, card = card }
 					end
 				end
+			end,
+		}),
+
+		-- 牛顿：站在巨人肩上——点他，再点一张小丑，本回合把那张卡的计分等级抬一级
+		-- +N 倍率 → ×N 倍率；已经 ×N 的 → 对当前倍率做 N 次方（幂）
+		-- 每场盲注一次；交互与赵高同一套（点自己进入模式 → 点目标落子）
+		-- 计分改写全部在 hooks 的 Card:calculate_joker 包装里（查 hist_newton_mode / hist_newton_grade）
+		SMODS.Joker({
+			key = "newton",
+			config = { extra = { used_round = 0 } },
+			rarity = 3,
+			cost = 8,
+			atlas = "hist_jokers",
+			pos = { x = 1, y = 5 },
+			blueprint_compat = false,
+			eternal_compat = true,
+			perishable_compat = true,
+			order = 39,
+		}),
+
+		-- 朱元璋：诛功臣——点他，再点一张自己的小丑，把它永久杀掉，换永久 X 倍率。
+		-- 「飞鸟尽，良弓藏」：杀的是自己的班底，代价是那张卡本身（不给钱、不触发范蠡）。
+		-- 这是「人身保护」（大宪章）唯一真正保命的场景：带角标的卡刀枪不入。
+		-- 交互与结算在 hooks（HIST.zhuyuanzhang_kill / Card:click 包装）
+		SMODS.Joker({
+			key = "zhuyuanzhang",
+			config = { extra = { per = 0.5, x = 0 } },
+			rarity = 3,
+			cost = 7,
+			atlas = "hist_jokers",
+			pos = { x = 2, y = 5 },
+			blueprint_compat = false,
+			eternal_compat = true,
+			perishable_compat = true,
+			order = 40,
+			loc_vars = function(self, info_queue, center)
+				return {
+					vars = { center.ability.extra.per, 1 + (center.ability.extra.x or 0) },
+				}
+			end,
+			calculate = function(self, card, context)
+				if context.joker_main and not context.blueprint then
+					local x = card.ability.extra.x or 0
+					if x > 0 then
+						return { x_mult = 1 + x, card = card }
+					end
+				end
+			end,
+		}),
+
+		-- 莱布尼茨：乘法机——点他，再点一张小丑，与其绑定（可改绑）。
+		-- 被绑定的卡此后每次计分，+N 倍率 都按 X(1 + N/per) 结算：永久、每手都算。
+		-- 与牛顿的分工：牛顿是一次性的（本回合、单张、还会把乘算再取幂），
+		-- 莱布尼茨是稳定的（永久、只升一级、不动别的轴）。
+		-- 全部逻辑在 hooks（HIST.leibniz_rewrite 在 Card:calculate_joker 包装里）
+		SMODS.Joker({
+			key = "leibniz",
+			config = { extra = { per = 4 } },
+			rarity = 4,
+			cost = 10,
+			atlas = "hist_jokers",
+			pos = { x = 3, y = 5 },
+			blueprint_compat = false,
+			eternal_compat = true,
+			perishable_compat = true,
+			order = 41,
+			loc_vars = function(self, info_queue, center)
+				return { vars = { center.ability.extra.per } }
 			end,
 		}),
 	},

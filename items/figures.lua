@@ -1251,5 +1251,118 @@ return {
 				return { vars = { center.ability.extra.per } }
 			end,
 		}),
+
+		-- 洛克：白板说——一张空白的卡，靠「别的卡怎么打」往上写。
+		-- 场上的其他小丑每真的触发 1 次，它 +1 经验；经验存在卡自己的 ability 里，
+		-- 跨回合、跨盲注、跨商店都保留，卖掉了才归零。
+		-- 40 / 100 / 200 / 350 依次觉醒（「本手触发」= 这一手其他小丑已经触发了多少次）：
+		--   40  → +本手触发×2 倍率，+经验×1 筹码
+		--   100 → +本手触发×3 倍率，+经验×2 筹码，且本手打出的牌各**重触发 1 次**
+		--   200 → ×2 倍率 + 累计经验÷10 倍率，+经验×3 筹码，且自己**再计分 1 次**
+		--   350 → ×3 倍率 + 本手触发×4 倍率，+经验×5 筹码，且本手牌各**重触发 2 次**
+		-- 筹码跟着累计经验走，是这卡唯一不吃本手触发、也不吃重触发次数的稳定成长线。
+		-- 统计与「本手」清零都在 hooks 的 Card:calculate_joker 包装里（HIST.blank_tick）。
+		SMODS.Joker({
+			key = "locke",
+			config = { extra = { exp = 0 } },
+			rarity = 4,
+			cost = 8,
+			atlas = "hist_jokers",
+			pos = { x = 4, y = 5 },
+			blueprint_compat = true,
+			eternal_compat = true,
+			perishable_compat = true,
+			order = 42,
+			loc_vars = function(self, info_queue, center)
+				local e = center.ability.extra.exp or 0
+				local next_need = HIST.BLANK_STEPS[HIST.blank_level(e) + 1]
+				return { vars = { e, next_need and (next_need - e) or localize("hist_locke_max") } }
+			end,
+			calculate = function(self, card, context)
+				local e = card.ability.extra.exp or 0
+				local lv = HIST.blank_level(e)
+
+				-- 彩蛋：完全觉醒后，本手每张已经触发的小丑都再触发一遍。
+				-- SMODS 会在每张卡结算完后拿 retrigger_joker_check 逐张问场上小丑，
+				-- 这里对每一张「别人」都答 1 次，等于全场小丑各多结算一轮。
+				-- （自己跳过，否则会自我重触发；重触发那一轮不会再问，无递归风险。）
+				if context.retrigger_joker_check then
+					if card.ability.extra.awakened
+						and context.other_card
+						and context.other_card ~= card
+					then
+						return { repetitions = 1, card = card }
+					end
+					return
+				end
+
+				-- 重触发本手打出的牌：原版每张计分牌都会拿 repetition = true 问一次 joker，
+				-- 返回 repetitions = n 就是让这张牌多算 n 次——每张都返回，等于整手重跑一遍。
+				if context.repetition then
+					-- 彩蛋：完全觉醒后，本手每张牌再多重触发 2 次
+					local bonus = card.ability.extra.awakened and 2 or 0
+					if lv >= 4 then
+						return { message = localize("k_again_ex"), repetitions = 2 + bonus, card = card }
+					elseif lv >= 2 then
+						return { message = localize("k_again_ex"), repetitions = 1 + bonus, card = card }
+					end
+					return
+				end
+
+				if not context.joker_main then
+					return
+				end
+				if lv <= 0 then
+					return
+				end
+				-- 本手「其他小丑已经触发了几次」——由 hooks 的 blank_tick 按手累计
+				-- 不设上限：重触发会把这数字越滚越大，这正是它的强度来源
+				local hand = HIST.blank_hand or 0
+				local mult, xmult, reps = 0, 1, 1
+				-- 筹码跟着经验走：40 级 1:1，之后每升一级倍数加一档，350 级到 ×5。
+				-- 经验是跨回合累计的，所以这条是稳的线性成长，不像倍率那样吃本手触发。
+				local chip_mul = 0
+				if lv == 1 then
+					mult = hand * 2
+					chip_mul = 1
+				elseif lv == 2 then
+					mult = hand * 3
+					chip_mul = 2
+				elseif lv == 3 then
+					mult = math.floor(e / 10)
+					xmult = 2
+					reps = 2
+					chip_mul = 3
+				else
+					mult = hand * 4
+					xmult = 3
+					chip_mul = 5
+				end
+				-- 彩蛋：完全觉醒后自己每手固定再计分 2 次（合计 3 次）
+				if card.ability.extra.awakened then
+					reps = 3
+				end
+				local chips = e * chip_mul
+				local function make()
+					local t = { card = card }
+					if chips > 0 then
+						t.chips = chips
+					end
+					if mult > 0 then
+						t.mult = mult
+					end
+					if xmult ~= 1 then
+						t.x_mult = xmult
+					end
+					return t
+				end
+				-- 「再计分」：额外那几次直接发完整效果，每次都会重新 juice 并弹数字，
+				-- 观感和真的又结算了一遍一样；主流程最后再应用一次返回的表。
+				for _ = 2, reps do
+					SMODS.calculate_effect(make(), card)
+				end
+				return make()
+			end,
+		}),
 	},
 }

@@ -6,16 +6,19 @@ A history-themed Balatro content mod: emperors, relics, institutions and revolut
 
 ![preview](docs/preview.png)
 
-**v0.4.3**: 54 jokers + 26 consumables + 18 vouchers + 1 History Pack + 6 Boss blinds + 2 tags + 20 opening omens, fully localized in Chinese and English. **Art is 100 / 107** — every joker, consumable, voucher, sticker and tag now uses a custom atlas; only the 6 Boss blinds are still placeholder frames.
+**v0.4.4**: 55 jokers + 26 consumables + 18 vouchers + 1 History Pack + 6 Boss blinds + 2 tags + 20 opening omens, fully localized in Chinese and English. **Art is 101 / 108** — every joker, consumable, voucher, sticker and tag now uses a custom atlas; only the 6 Boss blinds are still placeholder frames.
 
 Three interlocking systems — **coronation**, **annexation** and **revolution** — carry five figures from Ying Zheng to Louis XVI.
 
 ## Installation
 
-1. Install [Steamodded (SMODS)](https://github.com/Steamodded/smods) and [Lovely](https://github.com/ethangreen-dev/lovely-injector). Requires Lovely + SMODS 1.0+; Talisman is not needed.
-2. Download the latest `worldhist-vX.Y.Z.zip` from [Releases](https://github.com/jasperwang614/worldhist/releases) and unzip it to get the `worldhist` folder.
-3. Drop that folder into `%APPDATA%/Balatro/Mods/` (cloning the repo there works too).
-4. Launch the game — **World History** should appear in the MODS menu.
+1. Install [Steamodded (SMODS)](https://github.com/Steamodded/smods) and [Lovely](https://github.com/ethangreen-dev/lovely-injector). Requires Lovely + SMODS 1.0+.
+2. Download the latest `worldhist-vX.Y.Z.zip` from [Releases](https://github.com/jasperwang614/worldhist/releases). Unzipping gives you **two** folders: `worldhist` and `Amulet`.
+3. Drop both into `%APPDATA%/Balatro/Mods/`.
+4. **If you already have Talisman installed, delete `Mods/Talisman` first** — Amulet is its continuation and the two refuse to run together.
+5. Launch the game — **World History** and **Amulet** should appear in the MODS menu.
+
+> `Amulet` is the bundled big-number backend ([frostice482/amulet](https://github.com/frostice482/amulet), GPL-3.0, v3.5.4, redistributed unmodified; see `Amulet/LICENSE`). It raises the score cap from ~`1e308` to `10^^^10`, so infinitely scaling cards like Locke are not clipped to `inf`. The mod does not depend on it — delete `Mods/Amulet` if you do not want it.
 
 ## The Three Systems
 
@@ -86,10 +89,10 @@ Suit locks hook into the return value of `get_poker_hand_info` — preview and s
 
 ## Status and Known Issues
 
-- **All 107 items are implemented and pass static checks**: syntax 12/12 files, localization keys per language with zero missing and zero orphans, 26/26 hooked vanilla functions present.
+- **All 108 items are implemented and pass static checks**: syntax 12/12 files, localization keys per language with zero missing and zero orphans, 26/26 hooked vanilla functions present.
 - **Test coverage is low**: only the omen system has been verified end-to-end (opening pick → Dynastic Change → rotation to Iron Age at ante 3). The remaining entries still need full-run testing.
-- **Art is 100 / 107**: seven atlases are wired up; only the 6 Boss blinds still fall back to vanilla frames.
-  - `hist_jokers` 10×6 (54 cards: five form pairs + 41 historical figures + the Head of Louis XVI)
+- **Art is 101 / 108**: seven atlases are wired up; only the 6 Boss blinds still fall back to vanilla frames.
+  - `hist_jokers` 10×6 (55 cards: five form pairs + 42 historical figures + the Head of Louis XVI)
   - `hist_relics` 10×3 (14 relics + 3 spectral + 9 planet cards)
   - `hist_vouchers` 10×2 (18 policies)
   - `hist_stickers` 10×2 (stickers, one Chinese row and one English row) and `hist_tags` (2 tags)
@@ -103,7 +106,7 @@ Up front, because it shouldn't take detective work: **the card art is AI-generat
 
 Where the line actually falls:
 
-- **Card art (100 of 107 assets)**: produced with a text-to-image model. I wrote the prompts — what the card depicts, the period feel, the composition, the palette — then selected, cropped to the atlas grid, colour-corrected and assembled the 1x / 2x sheets. The model produced the pixels; it did not decide what each card should be.
+- **Card art (101 of 108 assets)**: produced with a text-to-image model. I wrote the prompts — what the card depicts, the period feel, the composition, the palette — then selected, cropped to the atlas grid, colour-corrected and assembled the 1x / 2x sheets. The model produced the pixels; it did not decide what each card should be.
 - **Code**: written with AI assistance, designed and verified by me. The coronation, annexation and revolution systems, the omen rotation state machine and the suit-lock scoring hook were specified by me first, implemented with a model, then checked line by line against Balatro's decompiled source — that is how I found out `blind.in_blind` doesn't actually exist.
 - **Copy and localisation**: 200+ strings in Chinese and English. Themes, historical hooks and card names are mine; the wording was drafted with AI and edited by me.
 - **Numbers and balance**: every value, every counter and every omen trade-off was tuned over dozens of test runs.

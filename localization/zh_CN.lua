@@ -429,6 +429,17 @@ return {
 					"{C:inactive}帕斯卡只会加，我让它会乘。{}",
 				},
 			},
+			j_hist_locke = {
+				name = "洛克",
+				text = {
+					"他牌每触发 {C:attention}1{} 次，本卡 {C:attention}+1{} 经验（永久）",
+					"{C:attention}40{}：{C:mult}+触发×2{}　{C:chips}+经验筹码{}",
+					"{C:attention}100{}：{C:mult}+触发×3{} {C:chips}+经验×2{}，本手重触发",
+					"{C:attention}200{}：{X:mult,C:white}×2{} {C:mult}+经验÷10{} {C:chips}+经验×3{}，再计分",
+					"{C:attention}350{}：{X:mult,C:white}×3{} {C:mult}+触发×4{} {C:chips}+经验×5{}，重触发×2",
+					"经验 {C:attention}#1#{} → {C:attention}#2#{}　{C:inactive}一块白板。{}",
+				},
+			},
 		},
 		Tarot = {
 			c_hist_yuxi = {
@@ -901,6 +912,9 @@ return {
 			hist_zhuyuanzhang_nowhere = "只能在商店或盲注里动手",
 			hist_leibniz_prompt = "选一张要绑定的小丑",
 			hist_leibniz_bind = "已绑定",
+			hist_locke_level = "觉醒 · 第 #1# 级",
+			hist_locke_max = "已满级",
+			hist_locke_awaken = "完全觉醒",
 			hist_catherine_share = "瓜分",
 			hist_fire_marked = "此仇已记下",
 			hist_fire_active = "宿敌已废",

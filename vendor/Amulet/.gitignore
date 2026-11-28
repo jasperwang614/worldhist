@@ -1,0 +1,5 @@
+/balatro
+.vscode
+.lovelyignore
+*.zip
+.luarc.json

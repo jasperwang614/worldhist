@@ -16,9 +16,12 @@ jobs:
 
       - name: Build mod zip
         run: |
-          mkdir -p worldhist
+          mkdir -p worldhist Amulet
           cp -r items localization assets main.lua worldhist.json README.md README.en.md CHANGELOG.md .gitignore worldhist/
-          zip -r "worldhist-${GITHUB_REF_NAME}.zip" worldhist
+          # 随包附带 Amulet（大数计分，Talisman 的延续分支）。解压后与 worldhist 同级，
+          # 玩家不需要再单独装 Talisman；两者同时存在会由 Amulet 主动报错提示。
+          cp -r vendor/Amulet/. Amulet/
+          zip -r "worldhist-${GITHUB_REF_NAME}.zip" worldhist Amulet
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -27,7 +30,7 @@ jobs:
           body: |
             # 世界历史 WORLD HISTORY
 
-            当前版本：54 张小丑 + 26 张消耗牌 + 18 张优惠券 + 1 个历史包 + 6 个 Boss 盲注 + 2 个标签 + 20 个开局时局。全卡中英双语。**美术 100/107 已出图**（小丑、消耗牌、优惠券、贴纸、标签全部完成，仅剩 6 个 Boss），详见 CHANGELOG.md。
+            当前版本：55 张小丑 + 26 张消耗牌 + 18 张优惠券 + 1 个历史包 + 6 个 Boss 盲注 + 2 个标签 + 20 个开局时局。全卡中英双语。**美术 101/108 已出图**（小丑、消耗牌、优惠券、贴纸、标签全部完成，仅剩 6 个 Boss），详见 CHANGELOG.md。
 
             ## 三条主线
             - **登基**：五组形态对（嬴政→秦始皇、路易·奥古斯特→路易十六、弘历→乾隆、波拿巴→拿破仑一世、尤利乌斯→凯撒），五个登基来源，拿破仑可点击自我加冕
@@ -41,12 +44,14 @@ jobs:
             - 时局系统：开局 20 个池抽 3 选 1，每个都是「一条构筑方向 + 一条代价」
 
             ## 安装
-            依赖 Lovely + Steamodded (SMODS) 1.0+，解压 `worldhist` 文件夹到 `%APPDATA%/Balatro/Mods/`。
+            依赖 Lovely + Steamodded (SMODS) 1.0+。解压 zip 得到 `worldhist` 与 `Amulet` 两个文件夹，一起放进 `%APPDATA%/Balatro/Mods/`。**已经装过 Talisman 的请先删掉 `Mods/Talisman`**：Amulet 是它的延续分支（Talisman 2.x 已停止维护），两者同时存在会直接报错。
+
+            `Amulet` 是大数支持（GPL-3.0，原样分发，见包内 `Amulet/LICENSE`），把分数上限从约 `1e308` 提到 `10^^^10`。mod 本身不依赖它，删掉 `Mods/Amulet` 也能正常玩，只是超高分数段会被截断。
 
             ## 已知事项
-            - 107 件内容全部已实现并通过静态检查；实测仅时局系统跑通完整链路，其余待整局实测
-            - 美术 100/107（七张图集：小丑 10×6 / 器物 10×3 / 券 10×2 / 贴纸 10×2 / 标签），仅 6 个 Boss 仍为原版占位，欢迎投稿
+            - 108 件内容全部已实现并通过静态检查；实测仅时局系统跑通完整链路，其余待整局实测
+            - 美术 101/108（七张图集：小丑 10×6 / 器物 10×3 / 券 10×2 / 贴纸 10×2 / 标签），仅 6 个 Boss 仍为原版占位，欢迎投稿
             - 部分数值为草案，整局平衡待后续版本
 
             ## AI 说明
-            卡面美术由文生图模型生成（100/107），代码与中英文案有 AI 辅助参与。设计、提示词、筛选装配、数值平衡与测试由作者完成，具体分工见 README 的「这个 mod 是怎么做出来的（AI 说明）」。现有 AI 卡面全部按占位处理，欢迎画师逐张替换并署名。
+            卡面美术由文生图模型生成（101/108），代码与中英文案有 AI 辅助参与。设计、提示词、筛选装配、数值平衡与测试由作者完成，具体分工见 README 的「这个 mod 是怎么做出来的（AI 说明）」。现有 AI 卡面全部按占位处理，欢迎画师逐张替换并署名。

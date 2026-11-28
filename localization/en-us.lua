@@ -430,6 +430,17 @@ return {
 					"{C:inactive}Pascal only added. I made it multiply.{}",
 				},
 			},
+			j_hist_locke = {
+				name = "Locke",
+				text = {
+					"Other Jokers trigger: {C:attention}+1{} XP (permanent)",
+					"{C:attention}40{}: {C:mult}+2x triggers Mult{}, {C:chips}+XP Chips{}",
+					"{C:attention}100{}: {C:mult}+3x triggers{}, {C:chips}+2x XP{}, retrigger",
+					"{C:attention}200{}: {X:mult,C:white}X2{} {C:mult}+XP/10{}, {C:chips}+3x XP{}, scores again",
+					"{C:attention}350{}: {X:mult,C:white}X3{} {C:mult}+4x triggers{}, {C:chips}+5x XP{}, retrigger x2",
+					"XP {C:attention}#1#{} → {C:attention}#2#{}   {C:inactive}a blank slate.{}",
+				},
+			},
 		},
 		Tarot = {
 			c_hist_yuxi = {
@@ -902,6 +913,9 @@ return {
 			hist_zhuyuanzhang_nowhere = "Only in shop or during a blind",
 			hist_leibniz_prompt = "Pick a Joker to bind",
 			hist_leibniz_bind = "Bound",
+			hist_locke_level = "Awakened · Lv.#1#",
+			hist_locke_max = "MAX",
+			hist_locke_awaken = "FULLY AWAKENED",
 			hist_catherine_share = "Partition",
 			hist_fire_marked = "Vengeance marked",
 			hist_fire_active = "Nemesis disabled",

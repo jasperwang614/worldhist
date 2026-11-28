@@ -6,16 +6,19 @@
 
 ![预览](docs/preview.png)
 
-**v0.4.3**：54 张小丑 + 26 张消耗牌 + 18 张优惠券 + 6 个 Boss 盲注 + 2 个标签 + 1 个历史包 + 20 个开局时局，中英双语文案。**美术 100 / 107 已出图**——小丑、消耗牌、优惠券、贴纸、标签全部接入自定义图集，只剩 6 个 Boss 仍在征集。
+**v0.4.4**：55 张小丑 + 26 张消耗牌 + 18 张优惠券 + 6 个 Boss 盲注 + 2 个标签 + 1 个历史包 + 20 个开局时局，中英双语文案。**美术 101 / 108 已出图**——小丑、消耗牌、优惠券、贴纸、标签全部接入自定义图集，只剩 6 个 Boss 仍在征集。
 
 三条主线——**登基、吞并、革命**——串起从嬴政到路易十六的五组人物。
 
 ## 安装
 
-1. 安装 [Steamodded (SMODS)](https://github.com/Steamodded/smods) 与 [Lovely](https://github.com/ethangreen-dev/lovely-injector)（依赖 Lovely + SMODS 1.0+，无需 Talisman）。
-2. 从 [Releases](https://github.com/jasperwang614/worldhist/releases) 下载最新的 `worldhist-vX.Y.Z.zip`，解压得到 `worldhist` 文件夹。
-3. 把该文件夹放入 `%APPDATA%/Balatro/Mods/`（也可以直接把仓库克隆进去）。
-4. 启动游戏，MODS 菜单应能看到 World History。
+1. 安装 [Steamodded (SMODS)](https://github.com/Steamodded/smods) 与 [Lovely](https://github.com/ethangreen-dev/lovely-injector)（依赖 Lovely + SMODS 1.0+）。
+2. 从 [Releases](https://github.com/jasperwang614/worldhist/releases) 下载最新的 `worldhist-vX.Y.Z.zip`，解压得到**两个**文件夹：`worldhist` 与 `Amulet`。
+3. 两个文件夹一起放进 `%APPDATA%/Balatro/Mods/`。
+4. **如果之前装过 Talisman，请先删掉 `Mods/Talisman`**：Amulet 是它的延续分支，两者同时存在会直接报错。
+5. 启动游戏，MODS 菜单应能看到 World History 与 Amulet。
+
+> `Amulet` 是本 mod 随包附带的大数支持（[frostice482/amulet](https://github.com/frostice482/amulet)，GPL-3.0，v3.5.4，原样分发，许可证见 `Amulet/LICENSE`）。它把分数上限从约 `1e308` 提到 `10^^^10`，洛克这类按触发次数无限成长的卡在后期才不会被截断成 `inf`。mod 本身不依赖它，不想要可以不装，删掉 `Mods/Amulet` 即可。
 
 ## 三条主线
 
@@ -86,10 +89,10 @@
 
 ## 当前状态与已知事项
 
-- **107 件内容全部已实现，静态检查通过**（语法 12/12、本地化键零缺失、26 个挂点全部命中）。
+- **108 件内容全部已实现，静态检查通过**（语法 12/12、本地化键零缺失、26 个挂点全部命中）。
 - **实测覆盖率低**：仅时局系统跑通过完整链路（开局 3 选 1 → 改朝换代 → ante 3 轮换到黑铁时代）。其余条目待整局实测。
-- **美术 100 / 107**：七张图集全部接入，仅 6 个 Boss 盲注仍是原版帧占位。
-  - `hist_jokers` 10×6（54 张：5 组形态对 + 风云人物 41 张 + 路易十六的头）
+- **美术 101 / 108**：七张图集全部接入，仅 6 个 Boss 盲注仍是原版帧占位。
+  - `hist_jokers` 10×6（55 张：5 组形态对 + 风云人物 42 张 + 路易十六的头）
   - `hist_relics` 10×3（器物 14 张 + 幻灵 3 张 + 星图 9 张）
   - `hist_vouchers` 10×2（政策 18 张）
   - `hist_stickers` 10×2（贴纸中英各一行）、`hist_tags`（2 个标签）
@@ -128,4 +131,4 @@ Mod 内容与代码版权归作者 jasperwang614。原版游戏版权归 LocalTh
 
 ---
 
-EN: A history-themed Balatro content mod — emperors, relics, institutions and revolutions. v0.4.3: 54 jokers, 26 consumables, 18 vouchers, 1 History Pack, 6 Boss blinds, 2 tags and 20 opening "omens", art 100/107. Three intertwined systems: **coronation** (five figures each with a base and an emperor form), **annexation** (Qin Shi Huang swallows the board into shells that relay their effects), and **revolution** (guillotine, Brutus, and a head that ends a Boss blind when sold). Full Chinese and English localization. Requires Lovely + Steamodded 1.0+.
+EN: A history-themed Balatro content mod — emperors, relics, institutions and revolutions. v0.4.4: 55 jokers, 26 consumables, 18 vouchers, 1 History Pack, 6 Boss blinds, 2 tags and 20 opening "omens", art 101/108. Three intertwined systems: **coronation** (five figures each with a base and an emperor form), **annexation** (Qin Shi Huang swallows the board into shells that relay their effects), and **revolution** (guillotine, Brutus, and a head that ends a Boss blind when sold). Full Chinese and English localization. Requires Lovely + Steamodded 1.0+.

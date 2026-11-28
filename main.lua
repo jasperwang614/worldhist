@@ -273,3 +273,46 @@ local function load_folder(folder)
 end
 
 load_folder("items")
+
+-- ===== 临时测试：开局塞一批卡（发版前删除）=====
+-- 全部走负片，不占小丑槽；器物进消耗牌槽。
+local DEBUG_JOKERS = {
+	"j_hist_yingzheng",      -- 嬴政
+	"j_brainstorm",          -- 头脑风暴（原版）
+	"j_hist_locke",          -- 洛克
+	"j_hist_qinshihuang",    -- 秦始皇
+	"j_hist_newton",
+	"j_hist_leibniz",
+	"j_hist_zhuyuanzhang",
+	"j_hist_zhaogao",
+	"j_hist_caesar",
+	"j_hist_napoleon",
+	"j_hist_genghis",
+	"j_hist_hannibal",
+	"j_hist_archimedes",
+}
+local DEBUG_CONSUMABLES = {
+	"c_hist_yuxi",           -- 传国玉玺（登基器物）
+}
+
+if type(Game) == "table" and type(Game.start_run) == "function" then
+	local hist_start_run_ref = Game.start_run
+	function Game:start_run(args)
+		hist_start_run_ref(self, args)
+		if G.GAME and not G.GAME.hist_debug_given then
+			G.GAME.hist_debug_given = true
+			for _, k in ipairs(DEBUG_JOKERS) do
+				pcall(add_joker, k, "negative")
+			end
+			for _, k in ipairs(DEBUG_CONSUMABLES) do
+				pcall(add_joker, k)
+			end
+			-- 测试用：洛克直接喂到 9999 经验，下一手任意小丑触发就「完全觉醒」
+			for _, c in ipairs(G.jokers and G.jokers.cards or {}) do
+				if c.config and c.config.center and c.config.center.key == "j_hist_locke" then
+					c.ability.extra.exp = 9999
+				end
+			end
+		end
+	end
+end

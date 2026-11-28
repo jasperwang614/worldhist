@@ -484,7 +484,9 @@ function Card:calculate_joker(context, ...)
 	if HIST.is_silenced(self) and not HIST.dispatching then
 		return nil
 	end
-	local ret = card_calculate_joker_ref(self, context, ...)
+	local ret, trig = card_calculate_joker_ref(self, context, ...)
+	-- 洛克·白板：这张卡刚真的触发了一次，场上每张白板 +1 经验（跨回合累计）
+	HIST.blank_tick(self, context, ret, trig)
 	if context.joker_main then
 		-- 莱布尼茨：被绑定的卡永久把 +倍率 当 ×倍率 结算。
 		-- 先于牛顿跑，两张卡能连锁：+4 → X2 → 再取幂。
@@ -536,12 +538,16 @@ function Card:calculate_joker(context, ...)
 		and HIST.revolutionary_keys[self.config.center.key]
 		and G.GAME.used_vouchers and G.GAME.used_vouchers["v_hist_stone_eye"]
 	then
-		local ret2 = card_calculate_joker_ref(self, context, ...)
-		if ret2 then
-			SMODS.calculate_effect(ret2, self)
+		local ret2, trig2 = card_calculate_joker_ref(self, context, ...)
+		if ret2 or trig2 then
+			if ret2 then
+				SMODS.calculate_effect(ret2, self)
+			end
+			-- 这次是实打实的又一次触发（石人一只眼的重触发），白板也要记一笔
+			HIST.blank_tick(self, context, ret2, trig2)
 		end
 	end
-	return ret
+	return ret, trig
 end
 
 -- ★ 庇护：被吞小丑不可出售（售出按钮置灰；vanilla Card.lua:1975）
@@ -763,6 +769,14 @@ HIST.newton_rewrite = function(card, ret)
 		-- 所以把 amount 设成 cur^(x-1)，结算后正好得到 mult^x。
 		-- 指数封顶 4、结果封顶 1e15：防止 X15 → mult^15 直接冲爆到 inf。
 		if x > 1 and cur > 1 then
+			-- 大数域（Amulet/Talisman）下 mult 已超出 double：HIST.num 会把它读成
+			-- math.huge，1e15 / ∞ 等于 0，会把整手分数直接清零。
+			-- 这种时候放弃幂改写，保留原本的 ×x，宁可降级也不能归零。
+			if cur == math.huge then
+				ret.message = localize("hist_newton_pow")
+				ret.colour = G.C.XMULT
+				return
+			end
 			local nv = cur ^ math.min(x, 4)
 			if nv > 1e15 then
 				nv = 1e15
@@ -808,6 +822,119 @@ HIST.loc_fmt = function(key, ...)
 		local v = args[tonumber(i)]
 		return v ~= nil and tostring(v) or ""
 	end))
+end
+
+-- ============ 洛克·白板：靠「别的卡触发」养大的阶梯卡 ============
+-- 统计点选 Card:calculate_joker：1.0.1o 里小丑的每一次结算都必须经过它
+-- （原版 card.lua 的 Card:calculate_joker，smods overrides.lua:2693 在外面再包一层）。
+-- 只统计「出牌计分链」里的触发，判据是 context.scoring_hand——evaluate_play 构造的
+-- 每个阶段 context 都带这个字段，而弃牌 / 回合结束 / 商店的 context 都不带。
+-- 排除三类不是「本卡主动触发」的调用：
+--   context.other_joker          —— 别的卡触发时回调我，不是我在触发
+--   context.retrigger_joker_check —— 只是检查能不能重触发，还没真的触发
+--   context.edition              —— 版本效果单算一次，会和主结算重复
+--   context.repetition           —— 重触发检查，每张打出的牌各问一次，会把一次问询算成一次触发
+-- 重触发（红蜡 / Hack / 蓝图 / 幻灵）会再进一次 calculate_joker，天然算作又一次触发。
+HIST.BLANK_KEY = "j_hist_locke"
+HIST.BLANK_STEPS = { 40, 100, 200, 350 }
+-- 彩蛋：累计经验到一万，白板「完全觉醒」。卡面上不写，只飘字。
+HIST.BLANK_AWAKEN = 10000
+
+function HIST.blank_level(exp)
+	local lv = 0
+	for i, need in ipairs(HIST.BLANK_STEPS) do
+		if (exp or 0) >= need then
+			lv = i
+		end
+	end
+	return lv
+end
+
+function HIST.blank_levelup(card, lv)
+	-- 升级提示排在计分动画之后，否则会被随后的飘字盖掉
+	G.E_MANAGER:add_event(Event({
+		trigger = "after",
+		delay = 0.1,
+		func = function()
+			if card and card.juice_up then
+				card:juice_up(0.5, 0.4)
+			end
+			card_eval_status_text(card, "extra", nil, nil, nil, {
+				message = HIST.loc_fmt("hist_locke_level", lv),
+				colour = G.C.MULT,
+			})
+			return true
+		end,
+	}))
+end
+
+function HIST.blank_awaken(card)
+	-- 排一个稍晚的事件：盖过升级飘字，也让觉醒那一下有单独的亮相
+	G.E_MANAGER:add_event(Event({
+		trigger = "after",
+		delay = 0.35,
+		func = function()
+			if card and card.juice_up then
+				card:juice_up(0.8, 0.6)
+			end
+			card_eval_status_text(card, "extra", nil, nil, nil, {
+				message = HIST.loc_fmt("hist_locke_awaken"),
+				colour = G.C.GOLD,
+			})
+			return true
+		end,
+	}))
+end
+
+function HIST.blank_tick(source, context, ret, triggered)
+	if not (G.jokers and source and source.area == G.jokers) then
+		return
+	end
+	if not (context and context.scoring_hand) then
+		return
+	end
+	if context.other_joker or context.retrigger_joker_check or context.edition or context.repetition then
+		return
+	end
+	-- 真的产生了效果才算触发；被 debuff / 被吞并 / 被噤声的卡在包装里已经提前返回 nil。
+	-- triggered 是 SMODS 给卡自己留的「我处理了但没数值」的标记（calculate 的第二个返回值）。
+	if not ((ret and next(ret)) or triggered) then
+		return
+	end
+	if not (source.ability and source.ability.set == "Joker") then
+		return
+	end
+	-- 本手累计：用 scoring_hand 的表身份判「换手了没有」。
+	-- evaluate_play 每次出牌都新建一张 scoring_hand，同一手内 before/individual/main/after
+	-- 各阶段共享同一个表引用，所以引用变了就是新的一手。
+	-- 再叠一层 G.GAME.hands_played：它在计分结束后才 +1，同一手内恒定、每手不同，
+	-- 用来兜住「表被复制过」这种极端情况。
+	local hid = (G.GAME and G.GAME.hands_played) or 0
+	if not rawequal(context.scoring_hand, HIST.blank_hand_tbl) or hid ~= HIST.blank_hand_id then
+		HIST.blank_hand_tbl = context.scoring_hand
+		HIST.blank_hand_id = hid
+		HIST.blank_hand = 0
+	end
+	HIST.blank_hand = (HIST.blank_hand or 0) + 1
+	-- 白板自己触发时不计（否则会自我加速）
+	if source.config and source.config.center and source.config.center.key == HIST.BLANK_KEY then
+		return
+	end
+	for _, c in ipairs(G.jokers.cards) do
+		if c.config and c.config.center and c.config.center.key == HIST.BLANK_KEY then
+			c.ability.extra = c.ability.extra or {}
+			local before = c.ability.extra.exp or 0
+			c.ability.extra.exp = before + 1
+			if not c.ability.extra.awakened and c.ability.extra.exp >= HIST.BLANK_AWAKEN then
+				c.ability.extra.awakened = true
+				HIST.blank_awaken(c)
+			end
+			local lv_after = HIST.blank_level(c.ability.extra.exp)
+			if lv_after > HIST.blank_level(before) then
+				HIST.blank_levelup(c, lv_after)
+			end
+		end
+	end
 end
 
 HIST.zhuyuanzhang_kill = function(joker, target)
@@ -1522,6 +1649,33 @@ function HIST.num(v)
 	return 1
 end
 
+-- 大数域（Amulet / Talisman）：mult 与 hand_chips 可能是 OmegaNum 的 cdata。
+-- 经 HIST.num 转成 number 会变成 inf，再做加减就把分数彻底打坏了。
+-- 这两个包装：普通数字走原路，其它类型直接让 cdata 自己的运算符接管。
+function HIST.mul(v, k)
+	if type(v) == "number" then
+		return v * k
+	end
+	if type(v) == "string" then
+		local n = tonumber((v:gsub(",", "")))
+		return n and n * k or v
+	end
+	local ok, r = pcall(function() return v * k end)
+	return ok and r or v
+end
+
+function HIST.add(v, k)
+	if type(v) == "number" then
+		return v + k
+	end
+	if type(v) == "string" then
+		local n = tonumber((v:gsub(",", "")))
+		return n and n + k or v
+	end
+	local ok, r = pcall(function() return v + k end)
+	return ok and r or v
+end
+
 -- ★ 政策 Voucher / 全局效果结算通道（SMODS 把各上下文喂给 current_mod.calculate，unproven 同款）
 HIST.calculate = function(self, context)
 	-- 时局·乱世 / 治世：Boss 掉落修正（end_of_round 在盲注通过后触发，blind.boss 仍是刚打的这个）
@@ -1580,15 +1734,15 @@ HIST.calculate = function(self, context)
 	if context.initial_scoring_step and G.GAME then
 		local msg, colour
 		if HIST.rubicon then
-			mult = mod_mult(HIST.num(mult) * 2)
+			mult = mod_mult(HIST.mul(mult, 2))
 			msg, colour = localize("hist_rubicon_x"), G.C.XMULT
 		elseif G.GAME.used_vouchers and G.GAME.used_vouchers["v_hist_code_napoleon"]
 			and (G.GAME.hist_hand_played or 0) == 0
 			and context.scoring_name and G.GAME.hands[context.scoring_name]
 		then
 			local hand = G.GAME.hands[context.scoring_name]
-			hand_chips = mod_chips(HIST.num(hand_chips) + (hand.l_chips or 0))
-			mult = mod_mult(HIST.num(mult) + (hand.l_mult or 0))
+			hand_chips = mod_chips(HIST.add(hand_chips, hand.l_chips or 0))
+			mult = mod_mult(HIST.add(mult, hand.l_mult or 0))
 			msg, colour = localize("hist_code_up"), G.C.MULT
 		end
 		-- 光荣革命：王还在，发言的是议会——每张仍在说话的小丑 +20 筹码
@@ -1602,7 +1756,7 @@ HIST.calculate = function(self, context)
 				end
 			end
 			if speaking > 0 then
-				hand_chips = mod_chips(HIST.num(hand_chips) + 20 * speaking)
+				hand_chips = mod_chips(HIST.add(hand_chips, 20 * speaking))
 				msg, colour = msg or localize("hist_parliament"), colour or G.C.CHIPS
 			end
 		end

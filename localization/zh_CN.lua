@@ -101,13 +101,13 @@ return {
 				text = {
 					"每盲注首手抽齐时，随机 {C:attention}1{} 张手牌盖「御批」",
 					"被御批的牌每计分一次 {C:chips}+#1#{} 筹码",
-					"{C:inactive}见啥盖啥。{}",
+					"{C:inactive}50 × 当前底注 #2#，见啥盖啥。{}",
 				},
 			},
 			j_hist_bonaparte = {
 				name = "波拿巴",
 				text = {
-					"每回合首手牌 {C:chips}+#1#{} 筹码",
+					"每回合第一次弃牌后，下一手牌 {C:chips}+#1#{} 筹码",
 					"{C:inactive}炮兵出身，勤恳攒战功。{}",
 				},
 			},
@@ -152,8 +152,9 @@ return {
 			j_hist_cromwell = {
 				name = "克伦威尔",
 				text = {
-					"持有{C:attention}断头台{}时，本手牌 {X:mult,C:white}X#1#{} 倍率",
-					"{C:inactive}护国公武装就绪。{}",
+					"每有 {C:attention}1{} 张小丑被摧毁，永久 {X:mult,C:white}+X1{} 倍率（已毁 #1# 张）",
+					"本手牌 {X:mult,C:white}X#2#{} 倍率",
+					"{C:inactive}护国公的账簿上，只记人头。{}",
 				},
 			},
 			j_hist_richelieu = {
@@ -236,6 +237,7 @@ return {
 				text = {
 					"每盲注首手抽齐时 {C:green}25%{} 概率：{C:red}销毁{} 1 张随机其他小丑，",
 					"自身 {C:chips}永久 +#1#{} 筹码（当前 #2#）",
+					"被销毁的卡会留下同{C:attention}稀有度{}的{C:dark_edition}负片{}小丑",
 					"{C:inactive}进来的时候，可没人逼你。{}",
 				},
 			},
@@ -405,10 +407,10 @@ return {
 			j_hist_newton = {
 				name = "牛顿",
 				text = {
-					"点击他，再点击一张小丑：本回合该卡",
-					"计分等级 {C:attention}+1{}（{C:mult}+倍率{} → {C:mult}×倍率{} → {C:attention}幂{}）",
-					"每场盲注 {C:attention}1{} 次",
-					"{C:inactive}如果我看得更远，那是因为站在巨人的肩上。{}",
+					"{C:attention}左边{}那张小丑的计分效果被{C:attention}逆转{}：",
+					"{C:mult}+倍率{} ↔ {C:chips}+筹码{}",
+					"{X:mult,C:white}×倍率{} ↔ {X:chips,C:white}×筹码{}",
+					"{C:inactive}每一个作用，都有大小相等、方向相反的反作用。{}",
 				},
 			},
 			j_hist_zhuyuanzhang = {
@@ -423,10 +425,11 @@ return {
 			j_hist_leibniz = {
 				name = "莱布尼茨",
 				text = {
-					"点击他，再点一张小丑，与其{C:attention}绑定{}（可改绑）",
-					"被绑定的卡：{C:mult}+倍率{} 改为 {X:mult,C:white}×{} 结算",
-					"倍数 = {C:attention}1 + 原值 ÷ #1#{}",
-					"{C:inactive}帕斯卡只会加，我让它会乘。{}",
+					"{C:attention}左右相邻{}的小丑获得运算升阶：",
+					"{C:mult}+倍率{} → {X:mult,C:white}×{}（1 + 原值 ÷ #1#）",
+					"{C:chips}+筹码{} → {X:chips,C:white}×{}（1 + 原值 ÷ #2#）",
+					"已是 {X:mult,C:white}×倍率{} / {X:chips,C:white}×筹码{} 的，再升一级成{C:attention}幂{}（指数 1 + (X-1) ÷ #3#）",
+					"{C:inactive}帕斯卡只会加，我让它会乘，再让它会乘方。{}",
 				},
 			},
 			j_hist_locke = {
@@ -900,18 +903,15 @@ return {
 			hist_suit_hearts = "红桃",
 			hist_suit_clubs = "梅花",
 			hist_suit_diamonds = "方块",
-			hist_newton_msg = "计分等级 +1",
-			hist_newton_prompt = "选一张小丑",
-			hist_newton_used = "本回合已升格",
-			hist_newton_nowhere = "只能在盲注内升格",
-			hist_newton_pow = "倍率取幂",
 			hist_zhuyuanzhang_prompt = "选一张要杀的小丑",
 			hist_zhuyuanzhang_gain = "X+#1# 倍率",
 			hist_zhuyuanzhang_protected = "人身保护，杀不得",
 			hist_zhuyuanzhang_eternal = "永恒小丑不会死",
 			hist_zhuyuanzhang_nowhere = "只能在商店或盲注里动手",
-			hist_leibniz_prompt = "选一张要绑定的小丑",
-			hist_leibniz_bind = "已绑定",
+			hist_leibniz_powmult = "^#1# 倍率",
+			hist_leibniz_powchips = "^#1# 筹码",
+			hist_leibniz_indchips = "御批升为 ×#1# 筹码",
+			hist_newton_swap = "筹码逆转为倍率",
 			hist_locke_level = "觉醒 · 第 #1# 级",
 			hist_locke_max = "已满级",
 			hist_locke_awaken = "完全觉醒",

@@ -487,11 +487,14 @@ function Card:calculate_joker(context, ...)
 	local ret, trig = card_calculate_joker_ref(self, context, ...)
 	-- 洛克·白板：这张卡刚真的触发了一次，场上每张白板 +1 经验（跨回合累计）
 	HIST.blank_tick(self, context, ret, trig)
+	-- 乾隆/弘历这类「每张计分牌各发一次」的筹码效果：若被放大器罩住，
+	-- 在这里记账并摘掉，改由放大器在 joker_main 一次性结算（防止按牌数重复）
+	HIST.ind_capture(self, ret, context)
 	if context.joker_main then
-		-- 莱布尼茨：被绑定的卡永久把 +倍率 当 ×倍率 结算。
-		-- 先于牛顿跑，两张卡能连锁：+4 → X2 → 再取幂。
+		-- 莱布尼茨：左右相邻的小丑按 + → × → 幂 升阶（站位生效，永久）
+		-- 先于牛顿跑：同一张卡同时吃到两张时，先升阶、再被逆转。
 		HIST.leibniz_rewrite(self, ret)
-		-- 牛顿：本回合被升格的小丑，在这里改写它的计分级别（+ → ×，× → 幂）
+		-- 牛顿：左邻那张小丑的效果被逆转（倍率 ↔ 筹码）
 		HIST.newton_rewrite(self, ret)
 	end
 	-- 时局·军国主义：所有 X 倍率效果 ×1.25。
@@ -717,86 +720,205 @@ G.FUNCS.hist_zhaogao_hearts = function() HIST.zhaogao_choose("Hearts") end
 G.FUNCS.hist_zhaogao_clubs = function() HIST.zhaogao_choose("Clubs") end
 G.FUNCS.hist_zhaogao_diamonds = function() HIST.zhaogao_choose("Diamonds") end
 
--- ============ 牛顿·站在巨人肩上：计分等级升格 ============
--- 点牛顿进入模式 → 点一张小丑 → 本回合该卡计分等级 +1：
---   +N 倍率 → ×N 倍率
---   已有 ×N  → 对当前倍率做 N 次方（幂）
--- 频率与赵高同口径：每场盲注一次，记在 ability.extra.used_round（随存档）
-HIST.newton_used = function(card)
-	return card and card.ability and card.ability.extra
-		and card.ability.extra.used_round == HIST.zhaogao_round_key()
+-- ============ 牛顿·反作用力：把左邻的计分效果整个逆转 ============
+-- 不加分、不升阶，只做一件事：把左边那张卡的「倍率 ↔ 筹码」对调。
+--   +倍率 ↔ +筹码        乘倍率 ↔ 乘筹码
+-- 站位就是开关：想逆转谁就把他放在牛顿左边，挪走立刻恢复，不用点、不用次数限制。
+-- 与莱布尼茨（左右相邻升阶）是两套相反的站位策略，同一张卡同时吃到会互相抵消，
+-- 所以结算顺序固定为「先莱布尼茨、后牛顿」（见 Card:calculate_joker 包装）。
+HIST.newton_locate = function()
+	if not G.jokers or not G.jokers.cards then
+		return nil
+	end
+	for i, c in ipairs(G.jokers.cards) do
+		if c.config and c.config.center and c.config.center.key == "j_hist_newton" then
+			return i, c
+		end
+	end
+	return nil
 end
 
-HIST.newton_promote = function(joker, target)
-	HIST.newton_mode = nil
-	if not (joker and target and joker ~= target) then
-		return
+-- 只看左边一张。逆转是单向的：牛顿右边的卡完全不受影响。
+-- 命中时返回牛顿本尊（不是 true）：individual 型效果要按放大器分别记账。
+HIST.newton_left = function(card)
+	local i, me = HIST.newton_locate()
+	if not i then
+		return nil
 	end
-	if joker.area ~= G.jokers or target.area ~= G.jokers then
-		return
+	if card ~= G.jokers.cards[i - 1] then
+		return nil
 	end
-	if HIST.newton_used(joker) then
-		return
-	end
-	joker.ability.extra.used_round = HIST.zhaogao_round_key()
-	HIST.newton_grade = { card = target, key = HIST.zhaogao_round_key() }
-	card_eval_status_text(target, "extra", nil, nil, nil, {
-		message = localize("hist_newton_msg"),
-		colour = G.C.XMULT,
-	})
+	return me
 end
 
--- 改写一张卡本回合的计分返回表。必须在 Card:calculate_joker 的 ret 出来之后、返回之前调用。
-HIST.newton_rewrite = function(card, ret)
-	if not (type(ret) == "table" and HIST.newton_grade
-		and HIST.newton_grade.card == card
-		and HIST.newton_grade.key == HIST.zhaogao_round_key())
-	then
-		return
-	end
-	-- 已是乘算 → 幂：把倍率字段压成 1，改用 func 在结算时对全局 mult 取幂
-	local xk
-	for _, k in ipairs({ "x_mult", "xmult", "Xmult" }) do
-		if type(ret[k]) == "number" and ret[k] ~= 1 then
-			xk = k
+-- 两组键互换：a 组的值搬到 b 组，b 组的值搬回 a 组。
+-- 必须收集完再统一写，否则 pairs 遍历顺序一变，mult → chips 和 chips → mult
+-- 会互相覆盖，结果不可预测。
+local function HIST_swap_effect(ret, a_keys, b_keys)
+	local a, b, a_hit, b_hit
+	for _, k in ipairs(a_keys) do
+		if ret[k] ~= nil then
+			a, a_hit = ret[k], true
 			break
 		end
 	end
-	if xk then
-		local x = ret[xk]
-		local cur = HIST.num(mult)
-		-- 原生通道完成幂：Xmult 在 SMODS 里是 mult = mult * amount，
-		-- 所以把 amount 设成 cur^(x-1)，结算后正好得到 mult^x。
-		-- 指数封顶 4、结果封顶 1e15：防止 X15 → mult^15 直接冲爆到 inf。
-		if x > 1 and cur > 1 then
-			-- 大数域（Amulet/Talisman）下 mult 已超出 double：HIST.num 会把它读成
-			-- math.huge，1e15 / ∞ 等于 0，会把整手分数直接清零。
-			-- 这种时候放弃幂改写，保留原本的 ×x，宁可降级也不能归零。
-			if cur == math.huge then
-				ret.message = localize("hist_newton_pow")
-				ret.colour = G.C.XMULT
-				return
-			end
-			local nv = cur ^ math.min(x, 4)
-			if nv > 1e15 then
-				nv = 1e15
-			end
-			ret[xk] = nv / cur
-			ret.message = localize("hist_newton_pow")
-			ret.colour = G.C.XMULT
-		else
-			ret[xk] = 1
+	for _, k in ipairs(b_keys) do
+		if ret[k] ~= nil then
+			b, b_hit = ret[k], true
+			break
 		end
+	end
+	if not (a_hit or b_hit) then
+		return false
+	end
+	for _, k in ipairs(a_keys) do
+		ret[k] = nil
+	end
+	for _, k in ipairs(b_keys) do
+		ret[k] = nil
+	end
+	-- 统一落到标准键，免得把 mod 私有简写（xmult / xchips）传下去
+	if a_hit then
+		ret[b_keys[1]] = a
+	end
+	if b_hit then
+		ret[a_keys[1]] = b
+	end
+	return true
+end
+
+HIST.newton_rewrite = function(card, ret)
+	if type(ret) ~= "table" or not HIST.newton_left(card) then
 		return
 	end
-	-- 加算 → 乘算
-	for _, k in ipairs({ "mult", "h_mult", "mult_mod" }) do
-		if type(ret[k]) == "number" and ret[k] ~= 0 then
-			ret.Xmult = ret[k]
-			ret[k] = nil
-			return
+	-- 先乘后加；两边都做，一张卡同时给 +N 和 ×X 时两个都要转，不能命中一个就 return。
+	local touched = false
+	if HIST_swap_effect(ret, { "x_mult", "xmult", "Xmult" }, { "x_chips", "xchips", "Xchip_mod" }) then
+		touched = true
+	end
+	if HIST_swap_effect(ret, { "mult", "mult_mod", "h_mult" }, { "chips", "chip_mod", "h_chips" }) then
+		touched = true
+	end
+	if touched then
+		-- 原来的飘字还在说「倍率」，逆转后必须清掉，让游戏按新字段重新飘
+		ret.message = nil
+		ret.colour = nil
+	end
+end
+
+-- ============ individual 型效果接入（乾隆御批 / 弘历练章）============
+-- 这两张卡不在 joker_main 出效果，而是「每张计分牌各发一次」（context.individual）。
+-- 放大器若在 individual 里直接改写，会按牌数重复：5 张牌各 +50 筹码，
+-- 莱布尼茨升成乘算就是 ×1.5^5，牛顿逆转则是 +250 倍率，两边都会失控。
+-- 所以 individual 阶段只做搬运：把原始筹码记到放大器名下，并把这笔效果从 ret 里摘掉；
+-- 真正的换算留到放大器自己的 joker_main 一次性结算（HIST.leibniz_flush / HIST.newton_flush）。
+-- 只搬「加筹码」：乘筹码（x_chips）在本 mod 里没有 individual 型的卡，
+-- 硬搬会把逐张的乘数叠加成 2^N，再升幂直接算出 inf。
+HIST.ind_pool = setmetatable({}, { __mode = "k" })
+HIST.ind_hand = nil
+
+HIST.ind_reset = function(hand)
+	if not hand or hand == HIST.ind_hand then
+		return
+	end
+	HIST.ind_hand = hand
+	for k in pairs(HIST.ind_pool) do
+		HIST.ind_pool[k] = nil
+	end
+end
+
+local function HIST_ind_credit(owner, chips)
+	local p = HIST.ind_pool[owner]
+	if not p then
+		p = { chips = 0 }
+		HIST.ind_pool[owner] = p
+	end
+	p.chips = p.chips + chips
+end
+
+-- 出牌计分链的逐张阶段：命中就记账 + 摘掉，不在这里结算
+HIST.ind_capture = function(self, ret, context)
+	if type(ret) ~= "table" then
+		return
+	end
+	if not (context.individual and context.cardarea == G.play) then
+		return
+	end
+	-- 回合结束也会对留在手里的牌走一遍 individual，那不是出牌计分，不算「本手」
+	if context.playing_card_end_of_round or context.end_of_round then
+		return
+	end
+	local key, val
+	for _, k in ipairs({ "chips", "chip_mod", "h_chips" }) do
+		local v = ret[k]
+		if type(v) == "number" and v > 0 then
+			key, val = k, v
+			break
 		end
 	end
+	if not key then
+		return
+	end
+	local lz = HIST.leibniz_adjacent(self)
+	local nt = HIST.newton_left(self)
+	if not lz and not nt then
+		return
+	end
+	HIST.ind_reset(context.scoring_hand or (G.play and G.play.cards))
+	if lz then
+		HIST_ind_credit(lz, val)
+	end
+	if nt then
+		HIST_ind_credit(nt, val)
+	end
+	ret[key] = nil
+	-- 这笔筹码换了地方发，原来那张牌上的飘字也别留在原地
+	ret.message = nil
+	ret.colour = nil
+end
+
+-- 莱布尼茨：本手累计到的御批/练章筹码，整体升为 ×筹码
+HIST.leibniz_flush = function(card)
+	local p = HIST.ind_pool[card]
+	if not p then
+		return nil
+	end
+	HIST.ind_pool[card] = nil
+	local total = p.chips or 0
+	if total <= 0 then
+		return nil
+	end
+	local e = (card.ability and card.ability.extra) or {}
+	local per_chips = e.per_chips or 100
+	local x = 1 + total / per_chips
+	if x <= 1 then
+		return nil
+	end
+	return {
+		x_chips = x,
+		message = HIST.loc_fmt("hist_leibniz_indchips", string.format("%.3g", x)),
+		colour = G.C.CHIPS,
+		card = card,
+	}
+end
+
+-- 牛顿：把左邻累计到的御批/练章筹码逆转成 +倍率
+HIST.newton_flush = function(card)
+	local p = HIST.ind_pool[card]
+	if not p then
+		return nil
+	end
+	HIST.ind_pool[card] = nil
+	local total = p.chips or 0
+	if total <= 0 then
+		return nil
+	end
+	return {
+		mult = total,
+		message = localize("hist_newton_swap"),
+		colour = G.C.MULT,
+		card = card,
+	}
 end
 
 -- ============ 朱元璋·诛功臣：杀掉自己的小丑，永久化成倍率 ============
@@ -977,9 +1099,6 @@ HIST.zhuyuanzhang_kill = function(joker, target)
 			end
 		end
 	end
-	if HIST.leibniz_mode == target then
-		HIST.leibniz_mode = nil
-	end
 	joker.ability.extra.x = (joker.ability.extra.x or 0) + joker.ability.extra.per
 	card_eval_status_text(joker, "extra", nil, nil, nil, {
 		message = HIST.loc_fmt("hist_zhuyuanzhang_gain", joker.ability.extra.per),
@@ -988,64 +1107,153 @@ HIST.zhuyuanzhang_kill = function(joker, target)
 	SMODS.destroy_cards({ target }, { pinch_anim = true })
 end
 
--- ============ 莱布尼茨·乘法机：把一张小丑永久升格成乘算 ============
--- 点他 → 点一张小丑 → 绑定（可改绑，旧的自动解绑）。
--- 被绑定的卡每次计分都把 +N 倍率 按 X(1 + N/per) 结算——永久、每手都算，不是牛顿那种单次。
--- 为什么除以 per 而不是直接 X N：直接 +4 → X4 会让任何 +4 小丑一步变传奇；
--- 1 + N/per 让升级随原值线性增长，强但有上限（+4 → X2、+8 → X3、+32 → X9）。
-HIST.leibniz_bind = function(joker, target)
-	HIST.leibniz_mode = nil
-	if not (joker and target and joker ~= target) then
-		return
+-- ============ 莱布尼茨·运算升阶（+ → × → 幂） ============
+-- 两条现成实现都看过了：
+--   All-In-Jest  Items/Jokers/dor.lua：`local x = mult^powmult` 再 `Xmult_mod = x`，
+--     等价于 mult^(1+powmult)。纯乘算字段，不依赖任何第三方。
+--   Cryptid      items/epic.lua（starfruit）：直接返回 `emult`，走 Talisman/Amulet 的
+--     e_mult 通道；Amulet/talisman/effects.lua 里 setfn[1] 就是 `c ^ a`。
+-- 我们走 dor 那条：数学上完全等价于取幂，Amulet 装没装都一定生效，不会因为
+-- e_mult 没注册就被 SMODS 静默丢掉。
+
+-- 由「当前值 cur」与「目标指数 f」算出要乘上去的系数：cur * k = cur^f。
+-- 结果封顶 1e15（与牛顿同口径），否则一次取幂就能冲到 inf，后面 ± 全被打坏。
+HIST.leibniz_ratio = function(cur, f)
+	if cur == nil or type(f) ~= "number" or f <= 1 then
+		return nil
 	end
-	if joker.area ~= G.jokers or target.area ~= G.jokers then
-		return
-	end
-	-- 改绑：先摘掉旧的（同一时刻只能有一张被绑定）
-	for _, c in ipairs(G.jokers.cards) do
-		if c.ability then
-			c.ability.hist_leibniz = nil
+	local function clean(v)
+		if type(v) ~= "number" then
+			return v
 		end
+		if v ~= v or v == math.huge then
+			return nil
+		end
+		if v > 1e15 then
+			v = 1e15
+		end
+		return v
 	end
-	target.ability.hist_leibniz = joker.ability.extra.per
-	card_eval_status_text(target, "extra", nil, nil, nil, {
-		message = localize("hist_leibniz_bind"),
-		colour = G.C.XMULT,
-	})
+	if type(cur) == "number" then
+		if cur <= 1 then
+			return nil
+		end
+		local nv = clean(cur ^ f)
+		if not nv then
+			return nil
+		end
+		return nv / cur
+	end
+	-- Amulet/Talisman 的 cdata：交给自身运算符，别经 tonumber（会变 inf）
+	local ok, ratio = pcall(function()
+		return cur ^ f / cur
+	end)
+	if ok then
+		return clean(ratio)
+	end
+	return nil
 end
 
-HIST.leibniz_present = function()
-	if not G.jokers then
-		return false
+-- 把「乘算 X」升成「当前值取 f 次方」：f = 1 + (X-1) / pow_div。
+-- pow_div=2 时 X2→^1.5、X3→^2、X5→^3。
+-- 刻意不做 f = X：这是永久每手生效，X3 直接 mult^3 一局就能把倍率轴打穿。
+HIST.leibniz_grade = function(cur, x, pow_div)
+	if type(x) ~= "number" or x <= 1 then
+		return nil, nil
 	end
-	for _, c in ipairs(G.jokers.cards) do
+	local f = 1 + (x - 1) / (pow_div or 2)
+	if f <= 1 then
+		return nil, nil
+	end
+	return HIST.leibniz_ratio(cur, f), f
+end
+
+-- 找出场上那张莱布尼茨。没有就返回 nil：卡被卖了/被吞了，加成立刻停。
+HIST.leibniz_locate = function()
+	if not G.jokers or not G.jokers.cards then
+		return nil
+	end
+	for i, c in ipairs(G.jokers.cards) do
 		if c.config and c.config.center and c.config.center.key == "j_hist_leibniz" then
-			return true
+			return i, c
 		end
 	end
-	return false
+	return nil
+end
+
+-- 这张卡是否紧挨着莱布尼茨。左右各一张，站位就是选择：
+-- 想升谁就把他放在旁边，不用点击、不用绑定，卖卡换位立刻跟着变。
+HIST.leibniz_adjacent = function(card)
+	local i, me = HIST.leibniz_locate()
+	if not i then
+		return nil
+	end
+	local cards = G.jokers.cards
+	if card ~= cards[i - 1] and card ~= cards[i + 1] then
+		return nil
+	end
+	return me
 end
 
 HIST.leibniz_rewrite = function(card, ret)
-	local per = card.ability and card.ability.hist_leibniz
-	if not (type(ret) == "table" and type(per) == "number" and per > 0) then
+	if type(ret) ~= "table" then
 		return
 	end
-	-- 绑定靠「莱布尼茨还在场」维持：卡一卖一杀，加成立刻失效，不能靠卖卡白嫖
-	if not HIST.leibniz_present() then
+	local me = HIST.leibniz_adjacent(card)
+	if not me then
 		return
 	end
-	for _, k in ipairs({ "mult", "mult_mod" }) do
+	local e = (me.ability and me.ability.extra) or {}
+	local per = e.per or 4
+	local per_chips = e.per_chips or 100
+	local pow_div = e.pow_div or 2
+
+	-- 倍率链，命中即止：① 已是 ×倍率 → 幂；② +倍率 → ×倍率。
+	-- 先判乘算，否则一张同时给 +N 和 ×X 的卡会被从高档降回低档。
+	for _, k in ipairs({ "x_mult", "xmult", "Xmult" }) do
+		local x = ret[k]
+		if type(x) == "number" and x > 1 then
+			local ratio, f = HIST.leibniz_grade(mult, x, pow_div)
+			if ratio then
+				ret[k] = ratio
+				ret.message = HIST.loc_fmt("hist_leibniz_powmult", string.format("%.2g", f))
+				ret.colour = G.C.XMULT
+			end
+			return
+		end
+	end
+	for _, k in ipairs({ "mult", "mult_mod", "h_mult" }) do
 		local v = ret[k]
 		if type(v) == "number" and v > 0 then
-			local x = 1 + v / per
-			-- 该卡本来就有乘算的：叠乘，别覆盖
-			ret.Xmult = (ret.Xmult or 1) * x
 			ret[k] = nil
+			ret.Xmult = (ret.Xmult or 1) * (1 + v / per)
+			return
+		end
+	end
+
+	-- 筹码链同理。筹码基数动辄上百，除数要大得多，否则 +50 筹码就成了 ×13。
+	for _, k in ipairs({ "x_chips", "xchips", "Xchip_mod" }) do
+		local x = ret[k]
+		if type(x) == "number" and x > 1 then
+			local ratio, f = HIST.leibniz_grade(hand_chips, x, pow_div)
+			if ratio then
+				ret[k] = ratio
+				ret.message = HIST.loc_fmt("hist_leibniz_powchips", string.format("%.2g", f))
+				ret.colour = G.C.CHIPS
+			end
+			return
+		end
+	end
+	for _, k in ipairs({ "chips", "chip_mod", "h_chips" }) do
+		local v = ret[k]
+		if type(v) == "number" and v > 0 then
+			ret[k] = nil
+			ret.x_chips = (ret.x_chips or 1) * (1 + v / per_chips)
 			return
 		end
 	end
 end
+
 
 -- ★ 点击交互：点皇帝进入吞并模式 → 再点任意小丑完成吞并；再点皇帝取消。
 --   （Cryptid items/pointer.lua Card:click 包装同款先例）
@@ -1118,39 +1326,6 @@ function Card:click()
 	if HIST.zhaogao_mode and self ~= HIST.zhaogao_mode then
 		HIST.zhaogao_mode = nil
 	end
-	-- 牛顿：点他进入升格模式，再点一张小丑（每场盲注一次）
-	if self.area == G.jokers and self.config and self.config.center
-		and self.config.center.key == "j_hist_newton"
-	then
-		if HIST.newton_mode == self then
-			HIST.newton_mode = nil
-		elseif HIST.newton_used(self) then
-			card_eval_status_text(self, "extra", nil, nil, nil, {
-				message = localize("hist_newton_used"),
-				colour = G.C.RED,
-			})
-		elseif G.STATE ~= G.STATES.SELECTING_HAND then
-			card_eval_status_text(self, "extra", nil, nil, nil, {
-				message = localize("hist_newton_nowhere"),
-				colour = G.C.RED,
-			})
-		else
-			HIST.newton_mode = self
-			card_eval_status_text(self, "extra", nil, nil, nil, {
-				message = localize("hist_newton_prompt"),
-				colour = G.C.GOLD,
-			})
-		end
-		return
-	end
-	-- 升格模式下落子：点中的小丑即为目标
-	if HIST.newton_mode and self.area == G.jokers and self ~= HIST.newton_mode then
-		HIST.newton_promote(HIST.newton_mode, self)
-		return
-	end
-	if HIST.newton_mode and self ~= HIST.newton_mode then
-		HIST.newton_mode = nil
-	end
 	-- 朱元璋：点他进入诛杀模式，再点一张小丑
 	if self.area == G.jokers and self.config and self.config.center
 		and self.config.center.key == "j_hist_zhuyuanzhang"
@@ -1178,29 +1353,6 @@ function Card:click()
 	end
 	if HIST.kill_mode and self ~= HIST.kill_mode then
 		HIST.kill_mode = nil
-	end
-	-- 莱布尼茨：点他进入绑定模式，再点一张小丑（可改绑）
-	if self.area == G.jokers and self.config and self.config.center
-		and self.config.center.key == "j_hist_leibniz"
-	then
-		if HIST.leibniz_mode == self then
-			HIST.leibniz_mode = nil
-		else
-			HIST.leibniz_mode = self
-			card_eval_status_text(self, "extra", nil, nil, nil, {
-				message = localize("hist_leibniz_prompt"),
-				colour = G.C.GOLD,
-			})
-		end
-		return
-	end
-	-- 绑定模式下落子：点中的小丑即被绑定
-	if HIST.leibniz_mode and self.area == G.jokers and self ~= HIST.leibniz_mode then
-		HIST.leibniz_bind(HIST.leibniz_mode, self)
-		return
-	end
-	if HIST.leibniz_mode and self ~= HIST.leibniz_mode then
-		HIST.leibniz_mode = nil
 	end
 	-- （叶卡捷琳娜的抢壳点击入口已于 2026-11-28 删除：改为打 Boss 扩张槽位）
 	if HIST.eat_mode and self.area == G.jokers and self ~= HIST.eat_mode
@@ -1434,7 +1586,11 @@ function Card:set_cost()
 	if G.GAME.used_vouchers and G.GAME.used_vouchers["v_hist_fengjian"]
 		and self.area == G.jokers
 	then
-		self.sell_cost = math.max(1, math.floor((self.sell_cost or 0) / 2))
+		-- 原版 set_cost 每次都会先用 base_cost 重算一遍（sell_cost = floor(cost/2) + extra_value），
+		-- 所以这里不是"累进衰减"，不存在叠多少次的问题——这里拿到的 sell_cost 永远是干净的原售价。
+		-- 掉到 1 的真正原因：售价本来就是半价，再半价 = 成本/4，再向下取整；成本 6 → 3 → 1。
+		-- 改成向上取整，严格按"售价减半"的字面走：6 → 3 → 2，8 → 4 → 2，10 → 5 → 3。
+		self.sell_cost = math.max(1, math.ceil((self.sell_cost or 0) / 2))
 	end
 	-- 路易十四：朕即国家——商店内所有卡牌价格翻倍（设计案 §九）
 	if G.GAME.blind and G.GAME.blind.config and G.GAME.blind.config.blind
@@ -1478,6 +1634,66 @@ function Card:set_cost()
 	end
 end
 
+-- ★ 券的 apply_to_run 转发（2026-11-29 修：郡县制/分封制/献土/梭伦改革…全部没生效的根因）
+--   原版 Card:apply_to_run 是一串写死的 if center_table.name == "Overstock"/"Antimatter"/…
+--   （card.lua 里只认原版券名），SMODS 并没有接管这个函数，所以 SMODS.Voucher 里写的
+--   apply_to_run 从来没有被调用过——写了等于没写。这里补一层转发：
+--   先跑原版硬编码逻辑，再跑本 mod 券自己的 apply_to_run。
+--   调用点：Card:redeem()（买券时）、Card.apply_to_run(nil, center)（挑战/牌组开局送券）。
+local apply_to_run_ref = Card.apply_to_run
+function Card:apply_to_run(center)
+	local ret = apply_to_run_ref(self, center)
+	local c = center or (self and self.config and self.config.center)
+	if c and c.set == "Voucher" and type(c.apply_to_run) == "function" then
+		-- 以中心表为 self、卡牌为第二参：现有各券的 apply_to_run 都只读 G，不依赖入参
+		c.apply_to_run(c, self)
+	end
+	return ret
+end
+
+-- ============ 负片小丑生成（图坦卡蒙的「诅咒回礼」）============
+-- 原版 create_card 的 _rarity 参数不是稀有度层级，而是 0~1 的采样值：
+-- get_current_pool 里写的是 `rarity > 0.95 and 3 or rarity > 0.7 and 2 or 1`，
+-- 直接传 2 会被判成 3、传 1 也会被判成 3。所以这里自己按 G.P_JOKER_RARITY_POOLS[r] 抽，
+-- 拿到 key 再走 forced_key 造卡，绕开那套采样。
+HIST.spawn_negative_joker = function(rarity)
+	if not G.jokers then
+		return nil
+	end
+	local src = (G.P_JOKER_RARITY_POOLS and G.P_JOKER_RARITY_POOLS[rarity]) or {}
+	local pool = {}
+	for _, v in ipairs(src) do
+		local center = v.key and G.P_CENTERS[v.key]
+		local banned = G.GAME and G.GAME.banned_keys and G.GAME.banned_keys[v.key]
+		if center and not banned then
+			local ok = true
+			if type(center.in_pool) == "function" then
+				-- SMODS 的 in_pool(center, args) 返回 false = 这张不进池（皇帝形态等）
+				ok = center.in_pool(center, {}) ~= false
+			elseif center.in_pool == false then
+				ok = false
+			end
+			if ok then
+				pool[#pool + 1] = v.key
+			end
+		end
+	end
+	if #pool == 0 then
+		pool = { "j_joker" }
+	end
+	local key = pseudorandom_element(pool, pseudoseed("hist_negative_" .. tostring(rarity)))
+	local c = SMODS.add_card({
+		key = key,
+		area = G.jokers,
+		edition = "negative",
+		silent = true,
+	})
+	if c then
+		c:juice_up(0.5, 0.8)
+	end
+	return c
+end
+
 -- ★ 销毁拦截：免死金牌（本局一次，用后即弃）与大宪章人身保护（当回合，可多次）都在此免除
 --   SMODS.destroy_cards 内部同样走 start_dissolve，两条销毁路都被覆盖
 local start_dissolve_ref = Card.start_dissolve
@@ -1496,8 +1712,16 @@ function Card:start_dissolve(dissolve_colours, silent, dissolve_time_fac, no_jui
 	local rets = { start_dissolve_ref(self, dissolve_colours, silent, dissolve_time_fac, no_juice) }
 	-- 销毁观察回调（司马迁"史家绝唱"用；免死金牌救下的不算，没死就不进这里）
 	-- ★ 只统计小丑：黑死病等效果销毁的是扑克牌，不能给司马迁加成（2026-09-11 修）
-	if HIST.on_destroyed and self.ability and self.ability.set == "Joker" then
-		HIST.on_destroyed(self)
+	if self.ability and self.ability.set == "Joker" then
+		if HIST.on_destroyed then
+			HIST.on_destroyed(self)
+		end
+		-- 克伦威尔：只数「看着别人死」，自己死了当然不算；不在场上（商店/图鉴里）的也不数
+		for c in pairs(HIST.destroy_watchers or {}) do
+			if c ~= self and c.area == G.jokers and c.ability and c.ability.extra then
+				c.ability.extra.kills = (c.ability.extra.kills or 0) + 1
+			end
+		end
 	end
 	return unpack(rets)
 end
@@ -1575,11 +1799,8 @@ function new_round()
 	G.GAME.hist_printed = nil -- 古腾堡：本回合是否已印回一张
 	HIST.suspect_card = nil
 	-- 牛顿的升格是本回合态，进新盲注即清
-	HIST.newton_mode = nil
-	HIST.newton_grade = nil
 	-- 点击模式都是会话态，进新盲注一律复位，免得下场一点就误触发
 	HIST.kill_mode = nil
-	HIST.leibniz_mode = nil
 	-- 交子：代价持续一整个 ante，跨过即清账（使用时记的是"下个 ante"）
 	if G.GAME.hist_surcharge_ante and G.GAME.round_resets
 		and G.GAME.round_resets.ante > G.GAME.hist_surcharge_ante

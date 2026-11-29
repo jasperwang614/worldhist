@@ -241,10 +241,13 @@ return {
 			end,
 		}),
 
-		-- 克伦威尔：护国公武装就绪——持有断头台时本手牌 X2（设计案 §七.4）
+		-- 克伦威尔：处决者——每有一张小丑被摧毁，永久 +X1 倍率（1 张 X2、2 张 X3……）。
+		-- 计数在 hooks 的 start_dissolve 包装里（HIST.destroy_watchers），只数「看着别人死」。
+		-- 原判定是"消耗区有断头台才 X2"，可断头台一用就消耗、而且它只把皇帝还原形态、
+		-- 根本不销毁，所以那张 X2 几乎永远挂不上——改成摧毁计数后不再依赖消耗区。
 		SMODS.Joker({
 			key = "cromwell",
-			config = { extra = { xmult = 2 } },
+			config = { extra = { kills = 0 } },
 			rarity = 3,
 			cost = 8,
 			atlas = "hist_jokers",
@@ -254,15 +257,22 @@ return {
 			perishable_compat = true,
 			order = 8,
 			loc_vars = function(self, info_queue, center)
-				return { vars = { center.ability.extra.xmult } }
+				local k = center.ability.extra.kills or 0
+				return { vars = { k, 1 + k } }
+			end,
+			add_to_deck = function(self, card)
+				HIST.destroy_watchers = HIST.destroy_watchers or {}
+				HIST.destroy_watchers[card] = true
+			end,
+			remove_from_deck = function(self, card)
+				if HIST.destroy_watchers then
+					HIST.destroy_watchers[card] = nil
+				end
 			end,
 			calculate = function(self, card, context)
-				if context.joker_main and G.consumeables then
-					for _, c in ipairs(G.consumeables.cards) do
-						if c.config.center.key == "c_hist_guillotine" then
-							return { xmult = card.ability.extra.xmult, card = card }
-						end
-					end
+				local k = card.ability.extra.kills or 0
+				if context.joker_main and k > 0 then
+					return { x_mult = 1 + k, card = card }
 				end
 			end,
 		}),
@@ -577,6 +587,9 @@ return {
 
 		-- 图坦卡蒙：每盲注首手抽齐时 25% 概率销毁一张随机其他小丑，自身永久 +30 筹码
 		-- 陪葬的越多，越重；销毁池排除吞并壳（庇护），免死金牌由拦截钩子接管
+		-- 图坦卡蒙：诅咒的回礼——每盲注 25% 毁掉一张小丑换筹码，
+		-- 但被毁的卡会「跟着进坟墓」：生成一张同稀有度的负片小丑（负片自占额外槽，不挤位置）。
+		-- 代价与补偿同源，所以它从"净亏卡"变成了"拿现有卡换一张同档负片"。
 		SMODS.Joker({
 			key = "tut",
 			config = { extra = { chance = 0.25, chips_gain = 30, chips = 0 } },
@@ -600,14 +613,28 @@ return {
 					for _, c in ipairs(G.jokers.cards) do
 						if c ~= card and not (c.ability and c.ability.hist_absorbed)
 							and not HIST.is_emperor(c)
+							-- 免死/人身保护/不朽的卡销毁不了，不能白嫖一张负片
+							and not (c.ability and (c.ability.hist_habeas
+								or c.ability.hist_exempt or c.ability.eternal))
 						then
 							pool[#pool + 1] = c
 						end
 					end
 					if #pool > 0 then
 						local victim = pseudorandom_element(pool, pseudoseed("hist_tut2"))
+						local rarity = (victim.config and victim.config.center
+							and victim.config.center.rarity) or 1
 						victim:start_dissolve()
 						card.ability.extra.chips = card.ability.extra.chips + card.ability.extra.chips_gain
+						-- 等销毁动画走完再造，避免同一帧里新卡抢位/被销毁流程扫到
+						G.E_MANAGER:add_event(Event({
+							trigger = "after",
+							delay = 0.4,
+							func = function()
+								HIST.spawn_negative_joker(rarity)
+								return true
+							end,
+						}))
 						return { message = localize("hist_tut_curse"), colour = G.C.RED, card = card }
 					end
 				end
@@ -1184,13 +1211,12 @@ return {
 			end,
 		}),
 
-		-- 牛顿：站在巨人肩上——点他，再点一张小丑，本回合把那张卡的计分等级抬一级
-		-- +N 倍率 → ×N 倍率；已经 ×N 的 → 对当前倍率做 N 次方（幂）
-		-- 每场盲注一次；交互与赵高同一套（点自己进入模式 → 点目标落子）
-		-- 计分改写全部在 hooks 的 Card:calculate_joker 包装里（查 hist_newton_mode / hist_newton_grade）
+		-- 牛顿：反作用力——把「左边那张小丑」的计分效果整个逆转
+		-- +倍率 ↔ +筹码；×倍率 ↔ ×筹码
+		-- 站位就是开关，无次数限制；改写全部在 hooks 的 Card:calculate_joker 包装里
 		SMODS.Joker({
 			key = "newton",
-			config = { extra = { used_round = 0 } },
+			config = { extra = {} },
 			rarity = 3,
 			cost = 8,
 			atlas = "hist_jokers",
@@ -1199,6 +1225,13 @@ return {
 			eternal_compat = true,
 			perishable_compat = true,
 			order = 39,
+			-- 左邻若是乾隆/弘历这类逐张发筹码的卡，筹码已在 individual 阶段记下，
+			-- 在这里一次性逆转成 +倍率
+			calculate = function(self, card, context)
+				if context.joker_main and not context.blueprint then
+					return HIST.newton_flush(card)
+				end
+			end,
 		}),
 
 		-- 朱元璋：诛功臣——点他，再点一张自己的小丑，把它永久杀掉，换永久 X 倍率。
@@ -1231,14 +1264,14 @@ return {
 			end,
 		}),
 
-		-- 莱布尼茨：乘法机——点他，再点一张小丑，与其绑定（可改绑）。
-		-- 被绑定的卡此后每次计分，+N 倍率 都按 X(1 + N/per) 结算：永久、每手都算。
-		-- 与牛顿的分工：牛顿是一次性的（本回合、单张、还会把乘算再取幂），
-		-- 莱布尼茨是稳定的（永久、只升一级、不动别的轴）。
-		-- 全部逻辑在 hooks（HIST.leibniz_rewrite 在 Card:calculate_joker 包装里）
+		-- 莱布尼茨：乘法机——左右相邻的小丑自动升阶（站位即选择，不点、不绑定、永久）。
+		-- +N 倍率 → X(1+N/per)，×X 倍率 → 幂；筹码同理（除数 per_chips）。
+		-- 与牛顿的分工：牛顿只作用左邻、且做「倍率 ↔ 筹码」的逆转，
+		-- 莱布尼茨是左右两边都能升阶，只升不转。
+		-- 全部逻辑在 hooks（HIST.leibniz_rewrite / HIST.leibniz_flush 在 Card:calculate_joker 包装里）
 		SMODS.Joker({
 			key = "leibniz",
-			config = { extra = { per = 4 } },
+			config = { extra = { per = 4, per_chips = 100, pow_div = 2 } },
 			rarity = 4,
 			cost = 10,
 			atlas = "hist_jokers",
@@ -1248,7 +1281,15 @@ return {
 			perishable_compat = true,
 			order = 41,
 			loc_vars = function(self, info_queue, center)
-				return { vars = { center.ability.extra.per } }
+				local e = center.ability.extra
+				return { vars = { e.per, e.per_chips, e.pow_div } }
+			end,
+			-- 乾隆/弘历这类逐张发筹码的卡，效果已在 individual 阶段被 HIST.ind_capture 记下，
+			-- 在这里一次性换成 ×筹码（否则每张牌各乘一次，5 张就是 ×7.6）
+			calculate = function(self, card, context)
+				if context.joker_main and not context.blueprint then
+					return HIST.leibniz_flush(card)
+				end
 			end,
 		}),
 

@@ -14,7 +14,10 @@ return {
 				local n = 0
 				if G.jokers then
 					for _, c in ipairs(G.jokers.cards) do
-						if c.ability.hist_absorbed then
+						-- 补发时必须一并打标：unswallow_all 只按 hist_junxian_applied 对称回收，
+						-- 不打标等于白送 n 个槽位（卖皇帝/断头台后永久漏账）
+						if c.ability.hist_absorbed and not c.hist_junxian_applied then
+							c.hist_junxian_applied = true
 							n = n + 1
 						end
 					end

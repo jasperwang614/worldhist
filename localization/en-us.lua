@@ -101,13 +101,13 @@ return {
 				text = {
 					"When the first hand of each Blind is drawn, stamp {C:attention}1{} random hand card with an \"Imperial Seal\"",
 					"Each stamped card scores for {C:chips}+#1#{} Chips every time it scores",
-					"{C:inactive}He stamps whatever he sees.{}",
+					"{C:inactive}50 × Ante #2#. He stamps whatever he sees.{}",
 				},
 			},
 			j_hist_bonaparte = {
 				name = "Bonaparte",
 				text = {
-					"First hand of each round: {C:chips}+#1#{} Chips",
+					"After your first discard each round, next hand: {C:chips}+#1#{} Chips",
 					"{C:inactive}An artillery officer, diligently earning his record.{}",
 				},
 			},
@@ -152,8 +152,9 @@ return {
 			j_hist_cromwell = {
 				name = "Cromwell",
 				text = {
-					"While holding a {C:attention}Guillotine{}: this hand gains {X:mult,C:white}X#1#{} Mult",
-					"{C:inactive}The Lord Protector's arms are ready.{}",
+					"For every {C:attention}1{} joker destroyed, permanently {X:mult,C:white}+X1{} Mult (#1# so far)",
+					"This hand gains {X:mult,C:white}X#2#{} Mult",
+					"{C:inactive}The Lord Protector's ledger counts only heads.{}",
 				},
 			},
 			j_hist_richelieu = {
@@ -236,6 +237,7 @@ return {
 				text = {
 					"When the first hand of each Blind is drawn: {C:green}25%{} chance to {C:red}destroy{} a random other joker,",
 					"gain {C:chips}permanently +#1#{} Chips (currently #2#)",
+					"The destroyed card leaves behind a {C:dark_edition}Negative{} joker of the same {C:attention}rarity{}",
 					"{C:inactive}Nobody forced you to walk in.{}",
 				},
 			},
@@ -406,10 +408,10 @@ return {
 			j_hist_newton = {
 				name = "Newton",
 				text = {
-					"Click him, then click a Joker: this round that card's",
-					"scoring grade goes {C:attention}up one step{} ({C:mult}+Mult{} → {C:mult}×Mult{} → {C:attention}power{})",
-					"Once per blind",
-					"{C:inactive}If I have seen further, it is by standing on the shoulders of giants.{}",
+					"The scoring effect of the Joker to the {C:attention}left{} is {C:attention}reversed{}:",
+					"{C:mult}+Mult{} ↔ {C:chips}+Chips{}",
+					"{X:mult,C:white}X Mult{} ↔ {X:chips,C:white}X Chips{}",
+					"{C:inactive}To every action there is always opposed an equal reaction.{}",
 				},
 			},
 			j_hist_zhuyuanzhang = {
@@ -424,10 +426,11 @@ return {
 			j_hist_leibniz = {
 				name = "Leibniz",
 				text = {
-					"Click him, then click a Joker to {C:attention}bind{} it (rebindable)",
-					"A bound Joker's {C:mult}+Mult{} is scored as {X:mult,C:white}X{} instead",
-					"multiplier = {C:attention}1 + value / #1#{}",
-					"{C:inactive}Pascal only added. I made it multiply.{}",
+					"{C:attention}Adjacent{} Jokers are promoted one tier:",
+					"{C:mult}+Mult{} becomes {X:mult,C:white}X{} (1 + value / #1#)",
+					"{C:chips}+Chips{} becomes {X:chips,C:white}X{} (1 + value / #2#)",
+					"Existing {X:mult,C:white}X Mult{} / {X:chips,C:white}X Chips{} are raised to a {C:attention}power{} (exponent 1 + (X-1) / #3#)",
+					"{C:inactive}Pascal only added. I made it multiply, then exponentiate.{}",
 				},
 			},
 			j_hist_locke = {
@@ -901,18 +904,15 @@ return {
 			hist_suit_hearts = "Hearts",
 			hist_suit_clubs = "Clubs",
 			hist_suit_diamonds = "Diamonds",
-			hist_newton_msg = "Grade +1",
-			hist_newton_prompt = "Pick a Joker",
-			hist_newton_used = "Already promoted this round",
-			hist_newton_nowhere = "Only during a blind",
-			hist_newton_pow = "Mult to the power",
 			hist_zhuyuanzhang_prompt = "Pick a Joker to kill",
 			hist_zhuyuanzhang_gain = "X+#1# Mult",
 			hist_zhuyuanzhang_protected = "Habeas Corpus: cannot be killed",
 			hist_zhuyuanzhang_eternal = "Eternal Jokers cannot die",
 			hist_zhuyuanzhang_nowhere = "Only in shop or during a blind",
-			hist_leibniz_prompt = "Pick a Joker to bind",
-			hist_leibniz_bind = "Bound",
+			hist_leibniz_powmult = "^#1# Mult",
+			hist_leibniz_powchips = "^#1# Chips",
+			hist_leibniz_indchips = "Seals raised to X#1# Chips",
+			hist_newton_swap = "Chips inverted to Mult",
 			hist_locke_level = "Awakened · Lv.#1#",
 			hist_locke_max = "MAX",
 			hist_locke_awaken = "FULLY AWAKENED",

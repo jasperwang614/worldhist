@@ -215,7 +215,8 @@ return {
 			perishable_compat = true,
 			order = 7,
 			loc_vars = function(self, info_queue, center)
-				return { vars = { center.ability.extra.yubi_chips } }
+				local ante = (G.GAME and G.GAME.round_resets and G.GAME.round_resets.ante) or 1
+				return { vars = { center.ability.extra.yubi_chips * ante, ante } }
 			end,
 			calculate = function(self, card, context)
 				-- 御批发放：每盲注首手抽齐时一次（context.first_hand_drawn 每局每盲注只发一次）
@@ -231,11 +232,12 @@ return {
 						picked:juice_up(0.3, 0.5)
 					end
 				end
-				-- 见啥盖啥：被御批的牌每计分一次 +50 筹码（蓝图复制也可受益）
+				-- 见啥盖啥：被御批的牌每计分一次 +50×底注 筹码（蓝图复制也可受益）
 				if context.individual and context.cardarea == G.play
 					and context.other_card.ability.hist_yubi
 				then
-					return { chips = card.ability.extra.yubi_chips, card = context.other_card }
+					local ante = (G.GAME.round_resets and G.GAME.round_resets.ante) or 1
+					return { chips = card.ability.extra.yubi_chips * ante, card = context.other_card }
 				end
 			end,
 		}),
@@ -268,6 +270,10 @@ return {
 
 		-- 拿破仑一世：皇帝形态（登基获得）→ 自己加冕 + 每场胜仗都是加冕礼（设计案 §六.2）
 		-- 点击自己即登基（hooks 的 Card:click 分支）；每击败一个 Boss Blind 永久 +12 倍率
+		-- ★ 1.0.1o 的 Blind 没有 defeated 字段（blind.lua 的 Blind:defeat 只放粒子，从不写这个值，
+		--   game.lua 里 bl_* 原型上的 defeated=false 也永远没人改），所以旧写法 b.defeated 恒为 nil，
+		--   +12 倍率一次都不会发。唯一可靠判定 = 本回合是 Boss + 筹码达标（照抄 end_round 里的原式），
+		--   并且必须排除 individual / repetition 两轮结算（原版 end_round 会按每张手牌再喊一遍）。
 		SMODS.Joker({
 			key = "napoleon",
 			config = { extra = { mult_gain = 12, mult = 0 } },
@@ -284,9 +290,17 @@ return {
 				return { vars = { e.mult_gain, e.mult } }
 			end,
 			calculate = function(self, card, context)
-				if context.end_of_round and not context.blueprint and not context.retrigger_joker then
+				if context.end_of_round
+					and not context.individual
+					and not context.repetition
+					and not context.blueprint
+					and not context.retrigger_joker
+				then
 					local b = G.GAME.blind
-					if b and b.boss and b.defeated then
+					local need = b and b.chips
+					if need and b:get_type() == "Boss"
+						and (G.GAME.chips or 0) >= need
+					then
 						card.ability.extra.mult = card.ability.extra.mult
 							+ card.ability.extra.mult_gain
 						return { message = localize("hist_napoleon_win"), colour = G.C.MULT, card = card }
@@ -320,12 +334,12 @@ return {
 			end,
 		}),
 
-		-- 凯撒：皇帝形态（登基获得）→ Veni Vidi Vici：每回合首手牌 X3（设计案 §六.3）
+		-- 凯撒：皇帝形态（登基获得）→ Veni Vidi Vici：每回合首手牌 X5（设计案 §六.3）
 		-- 配套布鲁图：同场时每局第 15 张计分牌触发刺杀
 		SMODS.Joker({
 			key = "caesar",
 			atlas = "hist_jokers",
-			config = { extra = { xmult = 3 } },
+			config = { extra = { xmult = 5 } },
 			rarity = 3,
 			cost = 8,
 			pos = { x = 5, y = 0 },

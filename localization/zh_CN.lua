@@ -59,6 +59,16 @@ return {
 					"{C:inactive}每张神话小丑，都会让某件事发生的概率提升——你知道是什么事。{}",
 				},
 			},
+			j_hist_odin = {
+				name = "奥丁",
+				text = {
+					"{C:mult}+#1#{} 倍率",
+					"每打出 {C:attention}#3#{} 张牌，获得一张{C:attention}倒吊人{}（#4#/#3#）",
+					"每摧毁 {C:attention}1{} 张牌，永久 {C:mult}+#2#{} 倍率",
+					"{C:inactive}他用一只眼睛，换了一口井的水。{}",
+					"{C:inactive}每张神话小丑，都会让某件事发生的概率提升——你知道是什么事。{}",
+				},
+			},
 			j_hist_yingzheng = {
 				name = "嬴政",
 				text = {
@@ -880,7 +890,8 @@ return {
 			hist_verify_audio = "语音验证需要一位吟游诗人。",
 			hist_homer_deal = "荷马开口了",
 			hist_homer_full = "小丑位已满，故事咽了回去",
-			hist_homer_unlock = "历史讲完了，该听神话了",
+			hist_odin_hang = "绞刑架立起来了",
+			hist_odin_full = "消耗牌栏已满",			hist_homer_unlock = "历史讲完了，该听神话了",
 			hist_heracles_labour = "再添一项",
 			hist_odysseus_turn = "+1 弃牌",
 			hist_pandora_open = "盒子开了",

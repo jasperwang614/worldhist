@@ -1714,6 +1714,17 @@ function Card:start_dissolve(dissolve_colours, silent, dissolve_time_fac, no_jui
 		return
 	end
 	local rets = { start_dissolve_ref(self, dissolve_colours, silent, dissolve_time_fac, no_juice) }
+	-- 奥丁：每摧毁 1 张扑克牌，永久 +1 倍率（初始 +9）。
+	-- 这里只认扑克牌（config.card 非空）；免死金牌救下的在前面已 return，不会算进来。
+	if self.config and self.config.card and G.jokers and G.jokers.cards then
+		for _, j in ipairs(G.jokers.cards) do
+			local ctr = j.config and j.config.center
+			if ctr and ctr.key == "j_hist_odin" and j.ability and j.ability.extra then
+				j.ability.extra.mult = (j.ability.extra.mult or 0) + (j.ability.extra.gain or 1)
+				j:juice_up(0.4, 0.5)
+			end
+		end
+	end
 	-- 销毁观察回调（司马迁"史家绝唱"用；免死金牌救下的不算，没死就不进这里）
 	-- ★ 只统计小丑：黑死病等效果销毁的是扑克牌，不能给司马迁加成（2026-09-11 修）
 	if self.ability and self.ability.set == "Joker" then

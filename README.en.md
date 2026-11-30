@@ -6,7 +6,7 @@ A history-themed Balatro content mod: emperors, relics, institutions and revolut
 
 ![preview](docs/preview.png)
 
-**v0.5.0**: 62 jokers + 26 consumables + 18 vouchers + 1 History Pack + 6 Boss blinds + 2 tags + 20 opening omens, fully localized in Chinese and English. **Art is 108 / 115** — every joker, consumable, voucher, sticker and tag now uses a custom atlas; only the 6 Boss blinds are still placeholder frames.
+**v0.5.1**: 63 jokers + 26 consumables + 18 vouchers + 1 History Pack + 6 Boss blinds + 2 tags + 20 opening omens, fully localized in Chinese and English. **Art is 109 / 116** — every joker, consumable, voucher, sticker and tag now uses a custom atlas; only the 6 Boss blinds are still placeholder frames.
 
 Three interlocking systems — **coronation**, **annexation** and **revolution** — carry five figures from Ying Zheng to Louis XVI.
 
@@ -89,10 +89,10 @@ Suit locks hook into the return value of `get_poker_hand_info` — preview and s
 
 ## Status and Known Issues
 
-- **All 115 items are implemented and pass static checks**: syntax 12/12 files, localization keys per language with zero missing and zero orphans, 26/26 hooked vanilla functions present.
+- **All 116 items are implemented and pass static checks**: syntax 12/12 files, localization keys per language with zero missing and zero orphans, 26/26 hooked vanilla functions present.
 - **Test coverage is low**: only the omen system has been verified end-to-end (opening pick → Dynastic Change → rotation to Iron Age at ante 3). The remaining entries still need full-run testing.
-- **Art is 108 / 115**: seven atlases are wired up; only the 6 Boss blinds still fall back to vanilla frames.
-  - `hist_jokers` 10×7 (62 cards: five form pairs + 42 historical figures + the Head of Louis XVI + Homer and 6 myth jokers)
+- **Art is 109 / 116**: seven atlases are wired up; only the 6 Boss blinds still fall back to vanilla frames.
+  - `hist_jokers` 10×7 (63 cards: five form pairs + 42 historical figures + the Head of Louis XVI + Homer and 7 myth jokers)
   - `hist_relics` 10×3 (14 relics + 3 spectral + 9 planet cards)
   - `hist_vouchers` 10×2 (18 policies)
   - `hist_stickers` 10×2 (stickers, one Chinese row and one English row) and `hist_tags` (2 tags)
@@ -106,7 +106,7 @@ Up front, because it shouldn't take detective work: **the card art is AI-generat
 
 Where the line actually falls:
 
-- **Card art (108 of 115 assets)**: produced with a text-to-image model. I wrote the prompts — what the card depicts, the period feel, the composition, the palette — then selected, cropped to the atlas grid, colour-corrected and assembled the 1x / 2x sheets. The model produced the pixels; it did not decide what each card should be.
+- **Card art (109 of 116 assets)**: produced with a text-to-image model. I wrote the prompts — what the card depicts, the period feel, the composition, the palette — then selected, cropped to the atlas grid, colour-corrected and assembled the 1x / 2x sheets. The model produced the pixels; it did not decide what each card should be.
 - **Code**: written with AI assistance, designed and verified by me. The coronation, annexation and revolution systems, the omen rotation state machine and the suit-lock scoring hook were specified by me first, implemented with a model, then checked line by line against Balatro's decompiled source — that is how I found out `blind.in_blind` doesn't actually exist.
 - **Copy and localisation**: 200+ strings in Chinese and English. Themes, historical hooks and card names are mine; the wording was drafted with AI and edited by me.
 - **Numbers and balance**: every value, every counter and every omen trade-off was tuned over dozens of test runs.

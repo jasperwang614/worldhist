@@ -11,7 +11,19 @@ HIST.myth_keys = {
 	"j_hist_poseidon",
 	"j_hist_odysseus",
 	"j_hist_pandora",
+	"j_hist_odin",
 }
+
+-- 神话小丑的唯一合法来源是荷马。任何「按 key 建卡」「按池抽样」的途径
+-- 都要先用它剔除；荷马自己不在名单里，仍然解锁后正常进池。
+HIST.myth_key_set = HIST.myth_key_set or {}
+for _, k in ipairs(HIST.myth_keys) do
+	HIST.myth_key_set[k] = true
+end
+
+function HIST.is_myth_key(key)
+	return type(key) == "string" and HIST.myth_key_set[key] == true
+end
 
 -- 解锁状态存在 mod config（config/worldhist.jkr），跨局有效
 function HIST.homer_unlocked()
@@ -265,6 +277,66 @@ return {
 						end,
 					}))
 					return { message = localize("hist_pandora_open"), colour = G.C.PURPLE }
+				end
+			end,
+		}),
+
+		-- 奥丁：每打出 9 张牌获得 1 张倒吊人；每摧毁 1 张牌永久 +1 倍率（初始 +9）
+		SMODS.Joker({
+			key = "odin",
+			config = { extra = { mult = 9, gain = 1, need = 9, cards = 0 } },
+			rarity = 4,
+			cost = 10,
+			atlas = "hist_jokers",
+			pos = { x = 7, y = 6 },
+			blueprint_compat = false,
+			eternal_compat = true,
+			perishable_compat = true,
+			order = 50,
+			in_pool = function(self, args)
+				return false
+			end,
+			loc_vars = function(self, info_queue, center)
+				local e = center.ability.extra
+				return { vars = { e.mult, e.gain, e.need, e.cards or 0 } }
+			end,
+			calculate = function(self, card, context)
+				-- 用 after + full_hand 按「本手打出的牌数」累加：
+				-- individual 会被红蜡封之类的重触发重复计数，after 每手只来一次。
+				if context.after and not context.blueprint and context.full_hand then
+					local e = card.ability.extra
+					e.cards = (e.cards or 0) + #context.full_hand
+					local gave = 0
+					while e.cards >= e.need do
+						e.cards = e.cards - e.need
+						gave = gave + 1
+					end
+					if gave > 0 then
+						G.E_MANAGER:add_event(Event({
+							trigger = "after",
+							delay = 0.35,
+							func = function()
+								for _ = 1, gave do
+									if #G.consumeables.cards < G.consumeables.config.card_limit then
+										local c = SMODS.add_card({ key = "c_hanged_man", area = G.consumeables, silent = true })
+										if c then
+											c:juice_up(0.4, 0.5)
+										end
+									else
+										card_eval_status_text(card, "extra", nil, nil, nil, {
+											message = localize("hist_odin_full"),
+											colour = G.C.RED,
+										})
+									end
+								end
+								return true
+							end,
+						}))
+						return { message = localize("hist_odin_hang"), colour = G.C.PURPLE }
+					end
+				end
+				if context.joker_main then
+					return { mult = card.ability.extra.mult, card = card }
 				end
 			end,
 		}),

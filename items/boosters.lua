@@ -48,7 +48,9 @@ SMODS.Booster({
 		end
 		local pool = {}
 		for _, v in ipairs(G.P_CENTER_POOLS.Joker) do
-			if type(v.key) == "string" and v.key:sub(1, 7) == "j_hist_" then
+			-- 神话小丑只由荷马发出：卡包直接遍历卡池，绕过了 in_pool，这里必须显式剔掉
+			if type(v.key) == "string" and v.key:sub(1, 7) == "j_hist_"
+				and not (HIST.is_myth_key and HIST.is_myth_key(v.key)) then
 				local dup = false
 				for _, k in ipairs(picked) do
 					if k == v.key then

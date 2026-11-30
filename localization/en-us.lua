@@ -58,6 +58,16 @@ return {
 					"{C:inactive}Each Myth Joker raises the chance that something happens — you know what it is.{}",
 				},
 			},
+			j_hist_odin = {
+				name = "Odin",
+				text = {
+					"{C:mult}+#1#{} Mult",
+					"Every {C:attention}#3#{} cards played, create {C:attention}The Hanged Man{} ({#4#}/#3#)",
+					"Every card destroyed permanently gives {C:mult}+#2#{} Mult",
+					"{C:inactive}He traded one eye for a well.{}",
+					"{C:inactive}Each Myth Joker raises the chance that something happens — you know what it is.{}",
+				},
+			},
 			j_hist_yingzheng = {
 				name = "Ying Zheng",
 				text = {
@@ -880,6 +890,8 @@ return {
 			hist_verify_audio = "Audio verification requires a bard.",
 			hist_homer_deal = "Homer begins to speak",
 			hist_homer_full = "No room for another story",
+			hist_odin_hang = "The gallows are ready",
+			hist_odin_full = "Consumable slots are full",
 			hist_homer_unlock = "History is over. Now the myths.",
 			hist_heracles_labour = "One more labour",
 			hist_odysseus_turn = "+1 discard",

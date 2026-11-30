@@ -1,6 +1,63 @@
 return {
 	descriptions = {
 		Joker = {
+			j_hist_homer = {
+				name = "Homer",
+				text = {
+					"At the end of each round, gain a random {C:attention}Myth Joker{}",
+					"Myth Jokers never appear in the shop or Joker packs — only Homer can deal them",
+					"{C:inactive}He told two stories, and they lasted three thousand years.{}",
+				},
+			},
+			j_hist_zeus = {
+				name = "Zeus",
+				text = {
+					"The first scoring card each hand gets {X:mult,C:white}X#1#{} Mult",
+					"{C:inactive}The bolt strikes the first card that speaks.{}",
+					"{C:inactive}Each Myth Joker raises the chance that something happens — you know what it is.{}",
+				},
+			},
+			j_hist_athena = {
+				name = "Athena",
+				text = {
+					"Hand size {C:attention}+#1#{}",
+					"{C:inactive}Wisdom is not one more card, it is one more choice.{}",
+					"{C:inactive}Each Myth Joker raises the chance that something happens — you know what it is.{}",
+				},
+			},
+			j_hist_heracles = {
+				name = "Heracles",
+				text = {
+					"At the end of each round, permanently {C:chips}+#1#{} Chips",
+					"Currently {C:chips}+#2#{} Chips",
+					"{C:inactive}Twelve labours, one at a time.{}",
+					"{C:inactive}Each Myth Joker raises the chance that something happens — you know what it is.{}",
+				},
+			},
+			j_hist_poseidon = {
+				name = "Poseidon",
+				text = {
+					"X#1#{} Mult when the played hand contains a {C:attention}Flush{}",
+					"{C:inactive}The sea recognises only one colour.{}",
+					"{C:inactive}Each Myth Joker raises the chance that something happens — you know what it is.{}",
+				},
+			},
+			j_hist_odysseus = {
+				name = "Odysseus",
+				text = {
+					"{C:attention}+#1#{} discard each round",
+					"{C:inactive}On the long way home, one more chance to change your mind.{}",
+					"{C:inactive}Each Myth Joker raises the chance that something happens — you know what it is.{}",
+				},
+			},
+			j_hist_pandora = {
+				name = "Pandora",
+				text = {
+					"At the end of each round, gain a random {C:attention}Tarot{} card",
+					"{C:inactive}At the bottom of the box, hope remained.{}",
+					"{C:inactive}Each Myth Joker raises the chance that something happens — you know what it is.{}",
+				},
+			},
 			j_hist_yingzheng = {
 				name = "Ying Zheng",
 				text = {
@@ -815,6 +872,18 @@ return {
 	},
 	misc = {
 		dictionary = {
+			hist_verify_not_robot = "I'm not a robot",
+			hist_verify_pick_god = "Select all images containing gods",
+			hist_verify_passed = "Verification passed. Welcome back, human.",
+			hist_verify_privacy = "Privacy - Terms",
+			hist_verify_verify = "Verify",
+			hist_verify_audio = "Audio verification requires a bard.",
+			hist_homer_deal = "Homer begins to speak",
+			hist_homer_full = "No room for another story",
+			hist_homer_unlock = "History is over. Now the myths.",
+			hist_heracles_labour = "One more labour",
+			hist_odysseus_turn = "+1 discard",
+			hist_pandora_open = "The box opens",
 			hist_omen_title = "The Times",
 			hist_omen_sub = "Pick one. It lasts this run.",
 			hist_omen_pick = "Choose",

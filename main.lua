@@ -70,6 +70,20 @@ end
 SMODS.Atlas({ key = "hist_jokers", path = "jokers.png", px = 71, py = 95 })
 SMODS.Atlas({ key = "hist_stickers", path = "stickers.png", px = 71, py = 95 })
 
+-- 验证弹窗用的图标（每个文件一格，透明底）
+SMODS.Atlas({ key = "hist_v_logo", path = "logo-ring.png", px = 128, py = 128 })
+SMODS.Atlas({ key = "hist_v_unchecked", path = "checkbox-unchecked.png", px = 56, py = 56 })
+SMODS.Atlas({ key = "hist_v_spinner", path = "checkbox-spinner.png", px = 56, py = 56 })
+SMODS.Atlas({ key = "hist_v_checked", path = "checkbox-checked.png", px = 56, py = 56 })
+SMODS.Atlas({ key = "hist_v_check", path = "tile-check.png", px = 80, py = 80 })
+SMODS.Atlas({ key = "hist_v_refresh", path = "icon-refresh.png", px = 64, py = 64 })
+SMODS.Atlas({ key = "hist_v_audio", path = "icon-audio.png", px = 64, py = 64 })
+SMODS.Atlas({ key = "hist_v_god", path = "verify-god.png", px = 64, py = 64 })
+
+-- 弹窗文字用的拉丁字体（中文仍走游戏字体）
+SMODS.Font({ key = "hist_roboto", path = "Roboto-Regular.ttf", render_scale = 200 })
+SMODS.Font({ key = "hist_roboto_bold", path = "Roboto-Bold.ttf", render_scale = 200 })
+
 -- 吞并角标：中英两帧（x=0 中文「秦」、x=1 英文「Qin」），按当前语言取。
 -- G.SETTINGS 在 mod 加载时已就绪；万一拿不到就退回英文帧，不会崩。
 local function hist_lang_zh()

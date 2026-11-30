@@ -485,6 +485,10 @@ function Card:calculate_joker(context, ...)
 		return nil
 	end
 	local ret, trig = card_calculate_joker_ref(self, context, ...)
+	-- 验证弹窗掷点：每手一次，按场上带 hist_myth 标记的小丑数量计算
+	if HIST.myth_verify_roll then
+		HIST.myth_verify_roll(context)
+	end
 	-- 洛克·白板：这张卡刚真的触发了一次，场上每张白板 +1 经验（跨回合累计）
 	HIST.blank_tick(self, context, ret, trig)
 	-- 乾隆/弘历这类「每张计分牌各发一次」的筹码效果：若被放大器罩住，

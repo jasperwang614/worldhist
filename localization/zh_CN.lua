@@ -1,6 +1,64 @@
 return {
 	descriptions = {
 		Joker = {
+			j_hist_homer = {
+				name = "荷马",
+				text = {
+					"每回合结束时，随机获得 {C:attention}1{} 张神话小丑",
+					"神话小丑不进入商店和小丑包，只能通过荷马获得",
+					"{C:inactive}他讲了两个故事，讲了三千年。{}",
+				},
+			},
+			j_hist_zeus = {
+				name = "宙斯",
+				text = {
+					"每手第一张计分的牌 {X:mult,C:white}X#1#{} 倍率",
+					"{C:inactive}闪电劈向最先开口的那张。{}",
+					"{C:inactive}每张神话小丑，都会让某件事发生的概率提升——你知道是什么事。{}",
+				},
+			},
+			j_hist_athena = {
+				name = "雅典娜",
+				text = {
+					"手牌上限 {C:attention}+#1#{}",
+					"{C:inactive}智慧不是多一张牌，是多一个选择。{}",
+					"{C:inactive}每张神话小丑，都会让某件事发生的概率提升——你知道是什么事。{}",
+				},
+			},
+			j_hist_heracles = {
+				name = "赫拉克勒斯",
+				text = {
+					"每回合结束时，永久 {C:chips}+#1#{} 筹码",
+					"当前 {C:chips}+#2#{} 筹码",
+					"{C:inactive}十二项任务，一项一项做完。{}",
+					"{C:inactive}每张神话小丑，都会让某件事发生的概率提升——你知道是什么事。{}",
+				},
+			},
+			j_hist_poseidon = {
+				name = "波塞冬",
+				text = {
+					"打出的牌型包含{C:attention}同花{}时",
+					"本手 {X:mult,C:white}X#1#{} 倍率",
+					"{C:inactive}大海只认一种颜色。{}",
+					"{C:inactive}每张神话小丑，都会让某件事发生的概率提升——你知道是什么事。{}",
+				},
+			},
+			j_hist_odysseus = {
+				name = "奥德修斯",
+				text = {
+					"每回合 {C:attention}+#1#{} 次弃牌",
+					"{C:inactive}归乡路上，多一次改主意的机会。{}",
+					"{C:inactive}每张神话小丑，都会让某件事发生的概率提升——你知道是什么事。{}",
+				},
+			},
+			j_hist_pandora = {
+				name = "潘多拉",
+				text = {
+					"每回合结束时，随机获得 {C:attention}1{} 张塔罗牌",
+					"{C:inactive}最后留在盒底的，是希望。{}",
+					"{C:inactive}每张神话小丑，都会让某件事发生的概率提升——你知道是什么事。{}",
+				},
+			},
 			j_hist_yingzheng = {
 				name = "嬴政",
 				text = {
@@ -814,6 +872,18 @@ return {
 	},
 	misc = {
 		dictionary = {
+			hist_verify_not_robot = "我不是机器人",
+			hist_verify_pick_god = "请选择所有包含「神」的图片",
+			hist_verify_passed = "验证通过，欢迎回来，人类。",
+			hist_verify_privacy = "隐私权 - 使用条款",
+			hist_verify_verify = "验证",
+			hist_verify_audio = "语音验证需要一位吟游诗人。",
+			hist_homer_deal = "荷马开口了",
+			hist_homer_full = "小丑位已满，故事咽了回去",
+			hist_homer_unlock = "历史讲完了，该听神话了",
+			hist_heracles_labour = "再添一项",
+			hist_odysseus_turn = "+1 弃牌",
+			hist_pandora_open = "盒子开了",
 			hist_omen_title = "时局",
 			hist_omen_sub = "此局世道如此，选一个，本局生效",
 			hist_omen_pick = "选择",

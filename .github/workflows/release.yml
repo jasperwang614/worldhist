@@ -23,35 +23,41 @@ jobs:
           cp -r vendor/Amulet/. Amulet/
           zip -r "worldhist-${GITHUB_REF_NAME}.zip" worldhist Amulet
 
+      # 发布说明不再写死在 workflow 里：版本号取 worldhist.json，更新内容取 CHANGELOG.md 中
+      # 对应版本的 `## vX.Y.Z` 小节，安装说明取固定模板。发版时只需更新这两处。
+      - name: Compose release body
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('worldhist.json'))['version'])")
+          NOTES=$(awk -v h="## v${VERSION}" '
+            index($0, h) == 1 { flag = 1; next }
+            /^## / && flag { exit }
+            flag { print }
+          ' CHANGELOG.md)
+          if [ -z "$NOTES" ]; then
+            NOTES="（CHANGELOG.md 中未找到 v${VERSION} 小节）"
+          fi
+          {
+            echo "# 世界历史 WORLD HISTORY"
+            echo
+            echo "**v${VERSION}**"
+            echo
+            echo "$NOTES"
+            echo
+            echo "---"
+            echo
+            echo "完整内容见 [README](https://github.com/${GITHUB_REPOSITORY}#安装)，历史版本见 [CHANGELOG](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md)。"
+            echo
+            echo "## 安装"
+            echo
+            echo '依赖 Lovely + Steamodded (SMODS) 1.0+。解压 zip 得到 `worldhist` 与 `Amulet` 两个文件夹，一起放进 `%APPDATA%/Balatro/Mods/`。**已经装过 Talisman 的请先删掉 `Mods/Talisman`**：Amulet 是它的延续分支（Talisman 2.x 已停止维护），两者同时存在会直接报错。'
+            echo
+            echo '`Amulet` 是大数支持（GPL-3.0，原样分发，见包内 `Amulet/LICENSE`），把分数上限从约 `1e308` 提到 `10^^^10`。mod 本身不依赖它，删掉 `Mods/Amulet` 也能正常玩，只是超高分数段会被截断。'
+          } > release_body.md
+          echo "----- release body -----"
+          cat release_body.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: "worldhist-*.zip"
-          body: |
-            # 世界历史 WORLD HISTORY
-
-            当前版本：55 张小丑 + 26 张消耗牌 + 18 张优惠券 + 1 个历史包 + 6 个 Boss 盲注 + 2 个标签 + 20 个开局时局。全卡中英双语。**美术 101/108 已出图**（小丑、消耗牌、优惠券、贴纸、标签全部完成，仅剩 6 个 Boss），详见 CHANGELOG.md。
-
-            ## 三条主线
-            - **登基**：五组形态对（嬴政→秦始皇、路易·奥古斯特→路易十六、弘历→乾隆、波拿巴→拿破仑一世、尤利乌斯→凯撒），五个登基来源，拿破仑可点击自我加冕
-            - **吞并**：秦始皇登基吞全场小丑为壳，按手牌顺序代发壳的效果，每吞 1 个 +25 筹码
-            - **革命**：断头台还原皇帝 + 返还登机器物；路易十六例外产出「头」，在罗伯斯庇尔 Boss 战中出售即终结该 Blind；布鲁图第 15 张计分牌刺杀凯撒
-
-            ## 其它
-            - 政策线 18 张优惠券（郡县制、科举制、大宪章、梭伦改革、九十五条论纲、东印度公司、石人一只眼……），大量负面条款
-            - 星图线 9 张星球牌：牌型等级 = 认知层级
-            - Boss 盲注：恐怖统治·罗伯斯庇尔、朕即国家·路易十四、大运河·隋炀帝、弭谤·周厉王、黑死病、结绳记事·印加
-            - 时局系统：开局 20 个池抽 3 选 1，每个都是「一条构筑方向 + 一条代价」
-
-            ## 安装
-            依赖 Lovely + Steamodded (SMODS) 1.0+。解压 zip 得到 `worldhist` 与 `Amulet` 两个文件夹，一起放进 `%APPDATA%/Balatro/Mods/`。**已经装过 Talisman 的请先删掉 `Mods/Talisman`**：Amulet 是它的延续分支（Talisman 2.x 已停止维护），两者同时存在会直接报错。
-
-            `Amulet` 是大数支持（GPL-3.0，原样分发，见包内 `Amulet/LICENSE`），把分数上限从约 `1e308` 提到 `10^^^10`。mod 本身不依赖它，删掉 `Mods/Amulet` 也能正常玩，只是超高分数段会被截断。
-
-            ## 已知事项
-            - 108 件内容全部已实现并通过静态检查；实测仅时局系统跑通完整链路，其余待整局实测
-            - 美术 101/108（七张图集：小丑 10×6 / 器物 10×3 / 券 10×2 / 贴纸 10×2 / 标签），仅 6 个 Boss 仍为原版占位，欢迎投稿
-            - 部分数值为草案，整局平衡待后续版本
-
-            ## AI 说明
-            卡面美术由文生图模型生成（101/108），代码与中英文案有 AI 辅助参与。设计、提示词、筛选装配、数值平衡与测试由作者完成，具体分工见 README 的「这个 mod 是怎么做出来的（AI 说明）」。现有 AI 卡面全部按占位处理，欢迎画师逐张替换并署名。
+          body_path: release_body.md

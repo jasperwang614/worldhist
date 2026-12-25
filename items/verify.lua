@@ -682,19 +682,19 @@ end
 
 -- 弹窗开着时拦住出牌 / 弃牌 / 点牌
 local play_ref = G.FUNCS.play_cards_from_highlighted
-G.FUNCS.play_cards_from_highlighted = function(e)
+G.FUNCS.play_cards_from_highlighted = function(e, ...)
 	if HIST.verify_popup then
 		return
 	end
-	return play_ref(e)
+	return play_ref(e, ...)
 end
 
 local discard_ref = G.FUNCS.discard_cards_from_highlighted
-G.FUNCS.discard_cards_from_highlighted = function(e)
+G.FUNCS.discard_cards_from_highlighted = function(e, ...)
 	if HIST.verify_popup then
 		return
 	end
-	return discard_ref(e)
+	return discard_ref(e, ...)
 end
 
 local card_click_ref = Card.click

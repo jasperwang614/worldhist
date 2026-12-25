@@ -6,7 +6,7 @@ A history-themed Balatro content mod: emperors, relics, institutions and revolut
 
 ![preview](docs/preview.png)
 
-**v0.5.1**: 63 jokers + 26 consumables + 18 vouchers + 1 History Pack + 6 Boss blinds + 2 tags + 20 opening omens, fully localized in Chinese and English. **Art is 109 / 116** — every joker, consumable, voucher, sticker and tag now uses a custom atlas; only the 6 Boss blinds are still placeholder frames.
+**v0.5.2**: 63 jokers + 26 consumables + 18 vouchers + 1 History Pack + 6 Boss blinds + 2 tags + 20 opening omens, fully localized in Chinese and English. **Art is 116 / 116** — every joker, consumable, voucher, blind, sticker and tag now uses a custom atlas.
 
 Three interlocking systems — **coronation**, **annexation** and **revolution** — carry five figures from Ying Zheng to Louis XVI.
 
@@ -91,7 +91,7 @@ Suit locks hook into the return value of `get_poker_hand_info` — preview and s
 
 - **All 116 items are implemented and pass static checks**: syntax 12/12 files, localization keys per language with zero missing and zero orphans, 26/26 hooked vanilla functions present.
 - **Test coverage is low**: only the omen system has been verified end-to-end (opening pick → Dynastic Change → rotation to Iron Age at ante 3). The remaining entries still need full-run testing.
-- **Art is 109 / 116**: seven atlases are wired up; only the 6 Boss blinds still fall back to vanilla frames.
+- **Art is 116 / 116**: eight atlases are wired up, including all 6 Boss blind icons.
   - `hist_jokers` 10×7 (63 cards: five form pairs + 42 historical figures + the Head of Louis XVI + Homer and 7 myth jokers)
   - `hist_relics` 10×3 (14 relics + 3 spectral + 9 planet cards)
   - `hist_vouchers` 10×2 (18 policies)
@@ -106,7 +106,7 @@ Up front, because it shouldn't take detective work: **the card art is AI-generat
 
 Where the line actually falls:
 
-- **Card art (109 of 116 assets)**: produced with a text-to-image model. I wrote the prompts — what the card depicts, the period feel, the composition, the palette — then selected, cropped to the atlas grid, colour-corrected and assembled the 1x / 2x sheets. The model produced the pixels; it did not decide what each card should be.
+- **Card art (108 assets: jokers, consumables, vouchers, pack)**: produced with a text-to-image model; the 6 blind icons and 2 tags are drawn programmatically as vector-style symbols. I wrote the prompts — what the card depicts, the period feel, the composition, the palette — then selected, cropped to the atlas grid, colour-corrected and assembled the 1x / 2x sheets. The model produced the pixels; it did not decide what each card should be.
 - **Code**: written with AI assistance, designed and verified by me. The coronation, annexation and revolution systems, the omen rotation state machine and the suit-lock scoring hook were specified by me first, implemented with a model, then checked line by line against Balatro's decompiled source — that is how I found out `blind.in_blind` doesn't actually exist.
 - **Copy and localisation**: 200+ strings in Chinese and English. Themes, historical hooks and card names are mine; the wording was drafted with AI and edited by me.
 - **Numbers and balance**: every value, every counter and every omen trade-off was tuned over dozens of test runs.
@@ -117,7 +117,7 @@ I treat the art as **replaceable placeholder work**: the atlas layout, frame siz
 
 ## Art Wanted 🎨
 
-All six content lines are drawn; **only the 6 Boss blinds remain** — Reign of Terror (Robespierre), L'État c'est moi (Louis XIV), the Grand Canal (Sui Yangdi), Suppressing Criticism (King Li of Zhou), the Black Death, and Quipu (the Inca). They currently borrow vanilla Boss frames.
+All six content lines are drawn; **all 116 items have art**, including the 6 Boss blind icons.
 
 **All 96 existing AI card images are treated as placeholders and are open for replacement, card by card** — that is the most useful help this mod can get right now. Same spec, drops straight in, and the artist gets credited in the README and the release notes.
 

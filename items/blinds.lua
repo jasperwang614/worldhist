@@ -1,39 +1,42 @@
 -- items/blinds.lua — Boss Blind 线（对应设计案 §九）
 -- 罗伯斯庇尔的"嫌疑"发放/结算在 hooks 的 set_blind 与 calculate_joker 门里；
 -- 路易十四/周厉王在 hooks 的 set_cost / can_sell_card；隋炀帝用 SMODS.Blind 的 press_play
--- 占位图：不写 atlas，pos 指原版 Blind 图集帧
+-- 图标：assets/1x|2x/blinds.png（一行一个盲注、21 帧/行，规格对齐原版 BlindChips）
 
 return {
 	items = {
 		-- 革命者·罗伯斯庇尔：恐怖统治（设计案 §五.4）
 		SMODS.Blind({
 			key = "robespierre",
+			atlas = "hist_blinds",
 			pos = { x = 0, y = 0 },
 			dollars = 5,
 			mult = 2,
 			boss = { min = 1, max = 10 },
-			boss_colour = HEX("7c1f1f"),
+			boss_colour = HEX("a32d28"),
 		}),
 
 		-- 奢靡·路易十四"朕即国家"：商店价格翻倍（设计案 §九）
 		SMODS.Blind({
 			key = "louis14",
-			pos = { x = 1, y = 0 },
+			atlas = "hist_blinds",
+			pos = { x = 0, y = 1 },
 			dollars = 5,
 			mult = 2,
 			boss = { min = 1, max = 10 },
-			boss_colour = HEX("b8860b"),
+			boss_colour = HEX("ba8828"),
 		}),
 
 		-- 过度扩张·隋炀帝"大运河"：每回合第一手牌必须打出至少 4 张（设计案 §九）
 		-- 首手 = 本回合尚未打出过手牌（hist_hand_played 由 hooks 维护）
 		SMODS.Blind({
 			key = "suiyangdi",
-			pos = { x = 2, y = 0 },
+			atlas = "hist_blinds",
+			pos = { x = 0, y = 2 },
 			dollars = 5,
 			mult = 2,
 			boss = { min = 1, max = 10 },
-			boss_colour = HEX("4a6141"),
+			boss_colour = HEX("2e6e7e"),
 			press_play = function(self)
 				if (G.GAME.hist_hand_played or 0) == 0
 					and G.hand and #G.hand.highlighted < 4
@@ -53,11 +56,12 @@ return {
 		-- 暴政·周厉王"弭谤"：本回合不能出售任何卡牌（设计案 §九）
 		SMODS.Blind({
 			key = "zhouliwang",
-			pos = { x = 3, y = 0 },
+			atlas = "hist_blinds",
+			pos = { x = 0, y = 3 },
 			dollars = 5,
 			mult = 2,
 			boss = { min = 1, max = 10 },
-			boss_colour = HEX("5d4037"),
+			boss_colour = HEX("6e4c6a"),
 		}),
 
 		-- 黑死病（1347 · 2026-09-11 新增批次）：进场即从牌组永久带走 2 张牌
@@ -66,11 +70,12 @@ return {
 		-- 实现：hooks 的 Blind:set_blind 分支调 HIST.plague_kill(2)（start_dissolve 同手牌销毁路径）
 		SMODS.Blind({
 			key = "plague",
-			pos = { x = 4, y = 0 },
+			atlas = "hist_blinds",
+			pos = { x = 0, y = 4 },
 			dollars = 5,
 			mult = 2,
 			boss = { min = 2, max = 10 },
-			boss_colour = HEX("3d3d2f"),
+			boss_colour = HEX("6b764a"),
 		}),
 
 		-- 结绳记事·印加（2026-09-11 第二批次）：本盲注内不能使用任何消耗牌
@@ -79,11 +84,12 @@ return {
 		-- 使用按钮置灰；不销毁、不 debuff，只是"这片土地上没有文字"
 		SMODS.Blind({
 			key = "inca",
-			pos = { x = 5, y = 0 },
+			atlas = "hist_blinds",
+			pos = { x = 0, y = 5 },
 			dollars = 5,
 			mult = 2,
 			boss = { min = 2, max = 10 },
-			boss_colour = HEX("8c6239"),
+			boss_colour = HEX("b06a3b"),
 		}),
 	},
 }

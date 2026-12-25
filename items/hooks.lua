@@ -1760,10 +1760,14 @@ end
 -- ★ 波拿巴：第一次弃牌后炮兵就位（下一手牌 +40 筹码，emperors.lua 消费标志）
 local discard_ref = G.FUNCS.discard_cards_from_highlighted
 function G.FUNCS.discard_cards_from_highlighted(e, hook)
-	if HIST.rubicon then
+	-- hook=true 是盲注强制弃牌（钩子盲注等），不是玩家主动弃牌：
+	-- 不能被卢比孔河拦掉，也不该触发拿破仑的「第一次弃牌」炮兵就位
+	if HIST.rubicon and not hook then
 		return
 	end
-	HIST.artillery_ready = true
+	if not hook then
+		HIST.artillery_ready = true
+	end
 	return discard_ref(e, hook)
 end
 

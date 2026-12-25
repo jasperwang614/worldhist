@@ -69,6 +69,9 @@ end
 -- 尚未出图的卡不写 atlas，默认用原版图集帧占位；出图后在对应 items 文件里加 atlas 指过来。
 SMODS.Atlas({ key = "hist_jokers", path = "jokers.png", px = 71, py = 95 })
 SMODS.Atlas({ key = "hist_stickers", path = "stickers.png", px = 71, py = 95 })
+-- Boss 盲注图标：34×34/帧、21 帧/行（行 = 盲注），规格对齐原版 BlindChips.png 的动画图集
+SMODS.Atlas({ key = "hist_blinds", path = "blinds.png", px = 34, py = 34,
+	frames = 21, atlas_table = "ANIMATION_ATLAS" })
 
 -- 验证弹窗用的图标（每个文件一格，透明底）
 SMODS.Atlas({ key = "hist_v_logo", path = "logo-ring.png", px = 128, py = 128 })

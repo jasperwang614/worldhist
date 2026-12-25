@@ -8,6 +8,8 @@ A history-themed Balatro content mod: emperors, relics, institutions and revolut
 
 **v0.5.2**: 63 jokers + 26 consumables + 18 vouchers + 1 History Pack + 6 Boss blinds + 2 tags + 20 opening omens, fully localized in Chinese and English. **Art is 116 / 116** — every joker, consumable, voucher, blind, sticker and tag now uses a custom atlas.
 
+**Fixed**: The Hook blind now resolves correctly. A wrapper around the play/discard entry points dropped a vanilla argument, so the blind's forced discard was treated as a player discard — hands and discards could go negative and the round would never end.
+
 Three interlocking systems — **coronation**, **annexation** and **revolution** — carry five figures from Ying Zheng to Louis XVI.
 
 ## Installation
